@@ -14,21 +14,21 @@ async function api(method, path, body) {
   if (!r.ok) throw new Error(data.detail || JSON.stringify(data).slice(0, 120));
   return data;
 }
-const get  = p     => api("GET",  p);
-const post = (p,b) => api("POST", p, b);
+const get = p => api("GET", p);
+const post = (p, b) => api("POST", p, b);
 
 // ── Gateway WebSocket ──────────────────────────────────────────────────────
 function useGateway() {
-  const [events,   setEvents]   = useState([]);
+  const [events, setEvents] = useState([]);
   const [services, setServices] = useState({});
-  const [live,     setLive]     = useState(false);
-  const cbs   = useRef({});
+  const [live, setLive] = useState(false);
+  const cbs = useRef({});
   const wsRef = useRef(null);
 
   const on = useCallback((type, cb) => {
     cbs.current[type] = cbs.current[type] || [];
     cbs.current[type].push(cb);
-    return () => { cbs.current[type] = (cbs.current[type]||[]).filter(x=>x!==cb); };
+    return () => { cbs.current[type] = (cbs.current[type] || []).filter(x => x !== cb); };
   }, []);
 
   useEffect(() => {
@@ -36,19 +36,19 @@ function useGateway() {
     const connect = () => {
       sock = new WebSocket(WS);
       wsRef.current = sock;
-      sock.onopen  = () => { setLive(true); sock.send(JSON.stringify({type:"request_snapshot"})); };
-      sock.onclose = () => { setLive(false); wsRef.current=null; setTimeout(connect,3000); };
+      sock.onopen = () => { setLive(true); sock.send(JSON.stringify({ type: "request_snapshot" })); };
+      sock.onclose = () => { setLive(false); wsRef.current = null; setTimeout(connect, 3000); };
       sock.onerror = () => sock.close();
       sock.onmessage = e => {
         const ev = JSON.parse(e.data);
-        if (!ev.type || ev.type==="pong") return;
-        if (ev.type==="service_health") { setServices(ev.payload); return; }
-        setEvents(p => [ev,...p].slice(0,120));
-        [...(cbs.current[ev.type]||[]),...(cbs.current["*"]||[])].forEach(cb=>cb(ev));
+        if (!ev.type || ev.type === "pong") return;
+        if (ev.type === "service_health") { setServices(ev.payload); return; }
+        setEvents(p => [ev, ...p].slice(0, 120));
+        [...(cbs.current[ev.type] || []), ...(cbs.current["*"] || [])].forEach(cb => cb(ev));
       };
     };
     connect();
-    const ping = setInterval(()=> wsRef.current?.readyState===1 && wsRef.current.send(JSON.stringify({type:"ping"})), 20000);
+    const ping = setInterval(() => wsRef.current?.readyState === 1 && wsRef.current.send(JSON.stringify({ type: "ping" })), 20000);
     return () => { clearInterval(ping); sock?.close(); };
   }, []);
 
@@ -57,12 +57,12 @@ function useGateway() {
 
 function useToast() {
   const [toasts, setToasts] = useState([]);
-  const add = useCallback((msg, type="ok") => {
+  const add = useCallback((msg, type = "ok") => {
     const id = Date.now();
-    setToasts(p=>[...p,{id,msg,type}]);
-    setTimeout(()=>setToasts(p=>p.filter(x=>x.id!==id)), 4500);
+    setToasts(p => [...p, { id, msg, type }]);
+    setTimeout(() => setToasts(p => p.filter(x => x.id !== id)), 4500);
   }, []);
-  return {toasts, add};
+  return { toasts, add };
 }
 
 // ── CSS ────────────────────────────────────────────────────────────────────
@@ -213,34 +213,34 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
 `;
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
-const ts = t => new Date(t*1000).toLocaleTimeString();
-function Sp() { return <span className="sp"/>; }
-function Jv({data,maxH=180}) {
+const ts = t => new Date(t * 1000).toLocaleTimeString();
+function Sp() { return <span className="sp" />; }
+function Jv({ data, maxH = 180 }) {
   if (!data) return null;
-  const h = JSON.stringify(data,null,2)
-    .replace(/"([^"]+)":/g,'<span class="jk">"$1":</span>')
-    .replace(/: "([^"]*)"([,\n]|$)/g,': <span class="jv">"$1"</span>$2')
-    .replace(/: (\d[\d.]*)/g,': <span class="jv">$1</span>');
-  return <div className="jbox" style={{maxHeight:maxH}} dangerouslySetInnerHTML={{__html:h}}/>;
+  const h = JSON.stringify(data, null, 2)
+    .replace(/"([^"]+)":/g, '<span class="jk">"$1":</span>')
+    .replace(/: "([^"]*)"([,\n]|$)/g, ': <span class="jv">"$1"</span>$2')
+    .replace(/: (\d[\d.]*)/g, ': <span class="jv">$1</span>');
+  return <div className="jbox" style={{ maxHeight: maxH }} dangerouslySetInnerHTML={{ __html: h }} />;
 }
 function evClass(t) {
   if (!t) return "ev-other";
-  if (t.includes("cred")||t.includes("schema")) return "ev-cred";
-  if (t.includes("proof")||t.includes("verif")) return "ev-proof";
+  if (t.includes("cred") || t.includes("schema")) return "ev-cred";
+  if (t.includes("proof") || t.includes("verif")) return "ev-proof";
   if (t.includes("revoc")) return "ev-rev";
-  if (t.includes("conn")||t.includes("invit")) return "ev-conn";
+  if (t.includes("conn") || t.includes("invit")) return "ev-conn";
   return "ev-other";
 }
-function Svcs({services}) {
-  const MAP={accumulator:":8080",verification_gateway:":4000",governance:":3000",von_ledger:":8000",rekor:":3100",issuer_agent:":8001",holder_agent:":8031"};
+function Svcs({ services }) {
+  const MAP = { accumulator: ":8080", verification_gateway: ":4000", governance: ":3000", von_ledger: ":8000", rekor: ":3100", issuer_agent: ":8001", holder_agent: ":8031" };
   return (
-    <div style={{padding:"6px 12px 12px"}}>
-      <div className="section-sep" style={{padding:"4px 0 6px"}}>Services</div>
-      {Object.entries(MAP).map(([n,p])=>{
-        const up=services[n]?.up;
+    <div style={{ padding: "6px 12px 12px" }}>
+      <div className="section-sep" style={{ padding: "4px 0 6px" }}>Services</div>
+      {Object.entries(MAP).map(([n, p]) => {
+        const up = services[n]?.up;
         return <div key={n} className="svc">
-          <span style={{width:7,height:7,borderRadius:"50%",background:up?"var(--teal)":"var(--t2)",boxShadow:up?"0 0 6px var(--teal)":"none",animation:up?"pulse 2s infinite":"none",flexShrink:0}}/>
-          <span className="svc-n">{n.replace(/_/g," ")}</span>
+          <span style={{ width: 7, height: 7, borderRadius: "50%", background: up ? "var(--teal)" : "var(--t2)", boxShadow: up ? "0 0 6px var(--teal)" : "none", animation: up ? "pulse 2s infinite" : "none", flexShrink: 0 }} />
+          <span className="svc-n">{n.replace(/_/g, " ")}</span>
           <span className="svc-p">{p}</span>
         </div>;
       })}
@@ -249,100 +249,100 @@ function Svcs({services}) {
 }
 
 // ── QR code (via Google Charts API — works offline via URL) ─────────────────
-function QRCode({data, size=160}) {
+function QRCode({ data, size = 160 }) {
   const url = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(data)}&bgcolor=ffffff&color=0a0f1a`;
-  return <img src={url} width={size} height={size} alt="QR" style={{borderRadius:4}} onError={e=>{e.target.style.display="none"}} />;
+  return <img src={url} width={size} height={size} alt="QR" style={{ borderRadius: 4 }} onError={e => { e.target.style.display = "none" }} />;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
 // HOLDER TAB
 // ════════════════════════════════════════════════════════════════════════════
-function Holder({gw, toast}) {
-  const [creds,     setCreds]    = useState([]);
-  const [offers,    setOffers]   = useState([]);
-  const [proofReqs, setProofReqs]= useState([]);
-  const [sel,       setSel]      = useState(null);
-  const [invText,   setInvText]  = useState("");
-  const [loading,   setLoad]     = useState({});
+function Holder({ gw, toast }) {
+  const [creds, setCreds] = useState([]);
+  const [offers, setOffers] = useState([]);
+  const [proofReqs, setProofReqs] = useState([]);
+  const [sel, setSel] = useState(null);
+  const [invText, setInvText] = useState("");
+  const [loading, setLoad] = useState({});
 
   const reload = async () => {
-    try { setCreds((await get("/holder/credentials")).results||[]); } catch{}
-    try { setOffers((await get("/holder/credential-offers")).results||[]); } catch{}
-    try { setProofReqs((await get("/holder/proof-requests")).results||[]); } catch{}
+    try { setCreds((await get("/holder/credentials")).results || []); } catch { }
+    try { setOffers((await get("/holder/credential-offers")).results || []); } catch { }
+    try { setProofReqs((await get("/holder/proof-requests")).results || []); } catch { }
   };
 
-  useEffect(()=>{ reload(); },[]);
-  useEffect(()=>gw.on("credential_issued",()=>setTimeout(reload,2500)),[]);
-  useEffect(()=>gw.on("proof_event",()=>setTimeout(reload,800)),[]);
-  useEffect(()=>gw.on("snapshot_wallet",e=>{ if(e.payload.results) setCreds(e.payload.results); }),[]);
+  useEffect(() => { reload(); }, []);
+  useEffect(() => gw.on("credential_issued", () => setTimeout(reload, 2500)), []);
+  useEffect(() => gw.on("proof_event", () => setTimeout(reload, 800)), []);
+  useEffect(() => gw.on("snapshot_wallet", e => { if (e.payload.results) setCreds(e.payload.results); }), []);
   // Auto-refresh when portal fires proof_requested event
-  useEffect(()=>gw.on("proof_requested",()=>setTimeout(reload,1200)),[]);
+  useEffect(() => gw.on("proof_requested", () => setTimeout(reload, 1200)), []);
 
   const acceptOffer = async id => {
-    setLoad(p=>({...p,[id]:true}));
-    try { await post("/holder/accept-offer/"+id); toast.add("Credential accepted"); setTimeout(reload,3000); }
-    catch(e){ toast.add(e.message,"err"); }
-    setLoad(p=>({...p,[id]:false}));
+    setLoad(p => ({ ...p, [id]: true }));
+    try { await post("/holder/accept-offer/" + id); toast.add("Credential accepted"); setTimeout(reload, 3000); }
+    catch (e) { toast.add(e.message, "err"); }
+    setLoad(p => ({ ...p, [id]: false }));
   };
 
   const joinNetwork = async () => {
-    let inv; const raw=invText.trim();
-    if (raw.startsWith("http")) { inv=raw; }
-    else { try { inv=JSON.parse(raw.replace(/^```[a-z]*\s*/i,"").replace(/```\s*$/,"").trim()); } catch { toast.add("Paste invitation JSON or URL","warn"); return; } }
-    setLoad(p=>({...p,join:true}));
-    try { await post("/holder/receive-invitation",{invitation:inv}); toast.add("Connected — establishing DIDComm channel"); setInvText(""); setTimeout(reload,3000); }
-    catch(e){ toast.add(e.message,"err"); }
-    setLoad(p=>({...p,join:false}));
+    let inv; const raw = invText.trim();
+    if (raw.startsWith("http")) { inv = raw; }
+    else { try { inv = JSON.parse(raw.replace(/^```[a-z]*\s*/i, "").replace(/```\s*$/, "").trim()); } catch { toast.add("Paste invitation JSON or URL", "warn"); return; } }
+    setLoad(p => ({ ...p, join: true }));
+    try { await post("/holder/receive-invitation", { invitation: inv }); toast.add("Connected — establishing DIDComm channel"); setInvText(""); setTimeout(reload, 3000); }
+    catch (e) { toast.add(e.message, "err"); }
+    setLoad(p => ({ ...p, join: false }));
   };
 
   const presentProof = async (id) => {
-    setLoad(p=>({...p,[id]:true}));
+    setLoad(p => ({ ...p, [id]: true }));
     try {
-      await post("/holder/send-proof",{pres_ex_id:id,self_attested:{},requested_attrs:{}});
+      await post("/holder/send-proof", { pres_ex_id: id, self_attested: {}, requested_attrs: {} });
       toast.add("Credentials presented ✓");
-      setTimeout(reload,1500);
-    } catch(e){ toast.add(e.message,"err"); }
-    setLoad(p=>({...p,[id]:false}));
+      setTimeout(reload, 1500);
+    } catch (e) { toast.add(e.message, "err"); }
+    setLoad(p => ({ ...p, [id]: false }));
   };
 
-  const selCred = creds.find(c=>c.referent===sel);
+  const selCred = creds.find(c => c.referent === sel);
 
   return (
     <div className="lay">
       <div className="sb">
-        <div style={{padding:"14px 12px 10px",borderBottom:"1px solid var(--line)",marginBottom:8}}>
-          <div className="pt" style={{fontSize:13}}>My Wallet</div>
-          <div className="mut">{creds.length} credential{creds.length!==1?"s":""}</div>
+        <div style={{ padding: "14px 12px 10px", borderBottom: "1px solid var(--line)", marginBottom: 8 }}>
+          <div className="pt" style={{ fontSize: 13 }}>My Wallet</div>
+          <div className="mut">{creds.length} credential{creds.length !== 1 ? "s" : ""}</div>
         </div>
 
         {/* Join issuer */}
-        <div style={{padding:"0 12px 12px",borderBottom:"1px solid var(--line)",marginBottom:8}}>
-          <div className="section-sep" style={{padding:"0 0 6px"}}>Connect to Issuer</div>
-          <textarea className="ta" rows={3} placeholder="Paste invitation JSON from Issuer → Setup tab…" value={invText} onChange={e=>setInvText(e.target.value)}/>
-          <button className="btn btn-g btn-sm" style={{width:"100%",marginTop:6}} onClick={joinNetwork} disabled={loading.join||!invText.trim()}>
-            {loading.join?<Sp/>:"Connect"}
+        <div style={{ padding: "0 12px 12px", borderBottom: "1px solid var(--line)", marginBottom: 8 }}>
+          <div className="section-sep" style={{ padding: "0 0 6px" }}>Connect to Issuer</div>
+          <textarea className="ta" rows={3} placeholder="Paste invitation JSON from Issuer → Setup tab…" value={invText} onChange={e => setInvText(e.target.value)} />
+          <button className="btn btn-g btn-sm" style={{ width: "100%", marginTop: 6 }} onClick={joinNetwork} disabled={loading.join || !invText.trim()}>
+            {loading.join ? <Sp /> : "Connect"}
           </button>
         </div>
 
         {/* Proof requests — the main simplification */}
-        {proofReqs.length>0 && (
-          <div style={{padding:"0 12px 10px",borderBottom:"1px solid var(--line)",marginBottom:8}}>
-            <div className="section-sep" style={{padding:"0 0 8px",color:"var(--amber)"}}>
+        {proofReqs.length > 0 && (
+          <div style={{ padding: "0 12px 10px", borderBottom: "1px solid var(--line)", marginBottom: 8 }}>
+            <div className="section-sep" style={{ padding: "0 0 8px", color: "var(--amber)" }}>
               ⚡ Pending Requests ({proofReqs.length})
             </div>
-            {proofReqs.map((r,i)=>{
-              const rec = r.pres_ex_record||r;
-              const id  = rec.pres_ex_id||rec.presentation_exchange_id;
-              const reqAttrs = Object.values(rec.presentation_request?.requested_attributes||{}).map(a=>a.name);
+            {proofReqs.map((r, i) => {
+              const rec = r.pres_ex_record || r;
+              const id = rec.pres_ex_id || rec.presentation_exchange_id;
+              const reqAttrs = Object.values(rec.presentation_request?.requested_attributes || {}).map(a => a.name);
               return (
-                <div key={id||i} className="proof-req-banner">
+                <div key={id || i} className="proof-req-banner">
                   <div className="proof-req-portal">🌐 SIDAK Portal</div>
                   <div className="proof-req-asking">Requesting proof of identity:</div>
                   <div className="proof-req-attrs">
-                    {reqAttrs.length>0 ? reqAttrs.map(a=><span key={a} className="chip">{a}</span>) : <span className="chip">credentials</span>}
+                    {reqAttrs.length > 0 ? reqAttrs.map(a => <span key={a} className="chip">{a}</span>) : <span className="chip">credentials</span>}
                   </div>
-                  <button className="btn btn-a" style={{width:"100%"}} onClick={()=>presentProof(id)} disabled={loading[id]}>
-                    {loading[id]?<Sp/>:"✓ Approve & Present"}
+                  <button className="btn btn-a" style={{ width: "100%" }} onClick={() => presentProof(id)} disabled={loading[id]}>
+                    {loading[id] ? <Sp /> : "✓ Approve & Present"}
                   </button>
                 </div>
               );
@@ -351,19 +351,19 @@ function Holder({gw, toast}) {
         )}
 
         {/* Credential offers */}
-        {offers.length>0 && (
-          <div style={{padding:"0 12px 10px",borderBottom:"1px solid var(--line)",marginBottom:8}}>
-            <div className="section-sep" style={{padding:"0 0 6px",color:"var(--teal)"}}>📨 Offers ({offers.length})</div>
-            {offers.map((o,i)=>{
-              const rec=o.cred_ex_record||o;
-              const id=rec.cred_ex_id;
-              const prev=rec.cred_preview||rec.by_format?.cred_offer?.indy?.credential_proposal;
+        {offers.length > 0 && (
+          <div style={{ padding: "0 12px 10px", borderBottom: "1px solid var(--line)", marginBottom: 8 }}>
+            <div className="section-sep" style={{ padding: "0 0 6px", color: "var(--teal)" }}>📨 Offers ({offers.length})</div>
+            {offers.map((o, i) => {
+              const rec = o.cred_ex_record || o;
+              const id = rec.cred_ex_id;
+              const prev = rec.cred_preview || rec.by_format?.cred_offer?.indy?.credential_proposal;
               return (
-                <div key={id||i} className="cred offer-card">
-                  <div style={{fontSize:9,color:"var(--amber)",marginBottom:3}}>New Credential</div>
-                  <div style={{fontSize:10,marginBottom:6,color:"var(--t0)"}}>{prev?.attributes?.map(a=>a.name).join(", ")||"credentials"}</div>
-                  <button className="btn btn-a btn-sm" onClick={()=>acceptOffer(id)} disabled={loading[id]}>
-                    {loading[id]?<Sp/>:"Accept"}
+                <div key={id || i} className="cred offer-card">
+                  <div style={{ fontSize: 9, color: "var(--amber)", marginBottom: 3 }}>New Credential</div>
+                  <div style={{ fontSize: 10, marginBottom: 6, color: "var(--t0)" }}>{prev?.attributes?.map(a => a.name).join(", ") || "credentials"}</div>
+                  <button className="btn btn-a btn-sm" onClick={() => acceptOffer(id)} disabled={loading[id]}>
+                    {loading[id] ? <Sp /> : "Accept"}
                   </button>
                 </div>
               );
@@ -373,65 +373,65 @@ function Holder({gw, toast}) {
 
         {/* Credentials */}
         <div className="section-sep">Credentials ({creds.length})</div>
-        <div style={{padding:"0 10px"}}>
-          {creds.length===0 && <div className="mut" style={{padding:"14px 0"}}>No credentials yet.</div>}
-          {creds.map(c=>(
-            <div key={c.referent} className={`cred ${sel===c.referent?"on":""}`} onClick={()=>setSel(c.referent)}>
-              <div style={{fontSize:9,color:"var(--teal)",letterSpacing:".1em",textTransform:"uppercase",marginBottom:3}}>{c.schema_id?.split(":").slice(-2).join(":")}</div>
-              <div style={{fontSize:9,color:"var(--t2)",marginBottom:5}} className="trunc">{c.referent}</div>
-              <div style={{display:"flex",flexWrap:"wrap"}}>{Object.keys(c.attrs||{}).map(k=><span key={k} className="chip">{k}</span>)}</div>
+        <div style={{ padding: "0 10px" }}>
+          {creds.length === 0 && <div className="mut" style={{ padding: "14px 0" }}>No credentials yet.</div>}
+          {creds.map(c => (
+            <div key={c.referent} className={`cred ${sel === c.referent ? "on" : ""}`} onClick={() => setSel(c.referent)}>
+              <div style={{ fontSize: 9, color: "var(--teal)", letterSpacing: ".1em", textTransform: "uppercase", marginBottom: 3 }}>{c.schema_id?.split(":").slice(-2).join(":")}</div>
+              <div style={{ fontSize: 9, color: "var(--t2)", marginBottom: 5 }} className="trunc">{c.referent}</div>
+              <div style={{ display: "flex", flexWrap: "wrap" }}>{Object.keys(c.attrs || {}).map(k => <span key={k} className="chip">{k}</span>)}</div>
             </div>
           ))}
         </div>
-        <div style={{padding:"10px 12px"}}>
-          <button className="btn btn-g btn-sm" style={{width:"100%"}} onClick={reload}>↻ Refresh</button>
+        <div style={{ padding: "10px 12px" }}>
+          <button className="btn btn-g btn-sm" style={{ width: "100%" }} onClick={reload}>↻ Refresh</button>
         </div>
       </div>
 
       <div className="main">
         {!selCred ? (
-          <div style={{height:300,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:10,opacity:.4}}>
-            <div style={{fontSize:38}}>⬡</div>
-            <div style={{fontSize:12}}>Select a credential to view details, build ZKPs, or present manually</div>
+          <div style={{ height: 300, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, opacity: .4 }}>
+            <div style={{ fontSize: 38 }}>⬡</div>
+            <div style={{ fontSize: 12 }}>Select a credential to view details, build ZKPs, or present manually</div>
           </div>
-        ) : <CredDetail cred={selCred} toast={toast}/>}
+        ) : <CredDetail cred={selCred} toast={toast} />}
       </div>
     </div>
   );
 }
 
-function CredDetail({cred, toast}) {
-  const attrs=cred.attrs||{};
-  const [sel,setSel]=useState(()=>Object.keys(attrs));
-  const [nonce,setNonce]=useState("");
-  const [zkp,setZkp]=useState(null);
-  const [pred,setPred]=useState(null);
-  const [vp,setVp]=useState(null);
-  const [pa,setPa]=useState(Object.keys(attrs)[0]||"");
-  const [pv,setPv]=useState("18");
-  const [busy,setBusy]=useState("");
-  const toggle=k=>setSel(p=>p.includes(k)?p.filter(x=>x!==k):[...p,k]);
-  const getZKP=async()=>{
-    if(!nonce){toast.add("Enter nonce","warn");return;}
+function CredDetail({ cred, toast }) {
+  const attrs = cred.attrs || {};
+  const [sel, setSel] = useState(() => Object.keys(attrs));
+  const [nonce, setNonce] = useState("");
+  const [zkp, setZkp] = useState(null);
+  const [pred, setPred] = useState(null);
+  const [vp, setVp] = useState(null);
+  const [pa, setPa] = useState(Object.keys(attrs)[0] || "");
+  const [pv, setPv] = useState("18");
+  const [busy, setBusy] = useState("");
+  const toggle = k => setSel(p => p.includes(k) ? p.filter(x => x !== k) : [...p, k]);
+  const getZKP = async () => {
+    if (!nonce) { toast.add("Enter nonce", "warn"); return; }
     setBusy("z");
     try {
-      const h=btoa(cred.referent).replace(/[+/=]/g,"x").slice(0,44);
-      const r=await fetch("http://localhost:8080/zkp/create-non-membership-proof",{method:"POST",headers:{"Content-Type":"application/json","x-api-key":"dev-key-1"},body:JSON.stringify({cred_hash:h,nonce})});
-      if(!r.ok) throw new Error(await r.text());
-      const d=await r.json(); setZkp(d.proof); toast.add("ZKP proof ready");
-    } catch(e){toast.add(e.message,"err");}
+      const h = btoa(cred.referent).replace(/[+/=]/g, "x").slice(0, 44);
+      const r = await fetch("http://localhost:8080/zkp/create-non-membership-proof", { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": "dev-key-1" }, body: JSON.stringify({ cred_hash: h, nonce }) });
+      if (!r.ok) throw new Error(await r.text());
+      const d = await r.json(); setZkp(d.proof); toast.add("ZKP proof ready");
+    } catch (e) { toast.add(e.message, "err"); }
     setBusy("");
   };
-  const buildVP=()=>{
-    const disclosed={};
-    sel.forEach(k=>{if(attrs[k]!==undefined)disclosed[k]=attrs[k];});
-    setVp({"@type":"VerifiablePresentation",nonce,disclosed_attributes:sel,revealed_values:disclosed,zkp_revocation_proof:zkp?{proof_hash:zkp.proof_hash?.slice(0,16)+"…",epoch:zkp.accumulator_epoch}:null,created_at:new Date().toISOString()});
+  const buildVP = () => {
+    const disclosed = {};
+    sel.forEach(k => { if (attrs[k] !== undefined) disclosed[k] = attrs[k]; });
+    setVp({ "@type": "VerifiablePresentation", nonce, disclosed_attributes: sel, revealed_values: disclosed, zkp_revocation_proof: zkp ? { proof_hash: zkp.proof_hash?.slice(0, 16) + "…", epoch: zkp.accumulator_epoch } : null, created_at: new Date().toISOString() });
     toast.add(`VP built — ${sel.length}/${Object.keys(attrs).length} attrs`);
   };
   return (
     <>
       <div className="flex ic jb mb16">
-        <div><div className="pt">{cred.schema_id?.split(":").slice(-2,-1)[0]?.replace(/_/g," ")||"Credential"}</div><div className="ps mono" style={{fontSize:10}}>{cred.referent}</div></div>
+        <div><div className="pt">{cred.schema_id?.split(":").slice(-2, -1)[0]?.replace(/_/g, " ") || "Credential"}</div><div className="ps mono" style={{ fontSize: 10 }}>{cred.referent}</div></div>
         <span className="badge bg">ACTIVE</span>
       </div>
       <div className="col2">
@@ -439,11 +439,11 @@ function CredDetail({cred, toast}) {
           <div className="card">
             <div className="ch"><span className="ct">Selective Disclosure</span><span className="mut">{sel.length}/{Object.keys(attrs).length}</span></div>
             <div className="cb">
-              {Object.entries(attrs).map(([k,v])=>(
-                <label key={k} style={{display:"flex",alignItems:"center",gap:8,padding:"5px 0",cursor:"pointer",fontSize:11,borderBottom:"1px solid var(--line)"}} onClick={()=>toggle(k)}>
-                  <input type="checkbox" checked={sel.includes(k)} onChange={()=>{}} style={{accentColor:"var(--teal)",width:14,height:14}}/>
-                  <span style={{flex:1}}>{k}</span>
-                  {sel.includes(k)?<span style={{color:"var(--t0)",fontSize:10}}>{String(v).slice(0,22)}</span>:<span className="badge ba" style={{fontSize:8}}>HIDDEN</span>}
+              {Object.entries(attrs).map(([k, v]) => (
+                <label key={k} style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 0", cursor: "pointer", fontSize: 11, borderBottom: "1px solid var(--line)" }} onClick={() => toggle(k)}>
+                  <input type="checkbox" checked={sel.includes(k)} onChange={() => { }} style={{ accentColor: "var(--teal)", width: 14, height: 14 }} />
+                  <span style={{ flex: 1 }}>{k}</span>
+                  {sel.includes(k) ? <span style={{ color: "var(--t0)", fontSize: 10 }}>{String(v).slice(0, 22)}</span> : <span className="badge ba" style={{ fontSize: 8 }}>HIDDEN</span>}
                 </label>
               ))}
             </div>
@@ -454,16 +454,16 @@ function CredDetail({cred, toast}) {
             <div className="ch"><span className="ct">ZKP Revocation (manual)</span></div>
             <div className="cb">
               <div className="mut mb8">For thesis demo — paste nonce from RP tab to prove non-revocation:</div>
-              <div className="f"><label className="lbl">Nonce</label><input className="inp" placeholder="Paste nonce…" value={nonce} onChange={e=>setNonce(e.target.value)}/></div>
-              <button className="btn btn-g btn-sm" onClick={getZKP} disabled={busy==="z"||!nonce}>{busy==="z"?<Sp/>:"Generate ZKP"}</button>
-              {zkp && <div style={{marginTop:8}}><span className="badge bg">READY</span> <span className="mut">epoch {zkp.accumulator_epoch}</span></div>}
+              <div className="f"><label className="lbl">Nonce</label><input className="inp" placeholder="Paste nonce…" value={nonce} onChange={e => setNonce(e.target.value)} /></div>
+              <button className="btn btn-g btn-sm" onClick={getZKP} disabled={busy === "z" || !nonce}>{busy === "z" ? <Sp /> : "Generate ZKP"}</button>
+              {zkp && <div style={{ marginTop: 8 }}><span className="badge bg">READY</span> <span className="mut">epoch {zkp.accumulator_epoch}</span></div>}
             </div>
           </div>
           <div className="card">
             <div className="ch"><span className="ct">Build VP (manual)</span></div>
             <div className="cb">
-              <button className="btn btn-p" style={{width:"100%",marginBottom:8}} onClick={buildVP}>Build Verifiable Presentation</button>
-              {vp && <><Jv data={vp} maxH={120}/><button className="btn btn-g btn-sm" style={{marginTop:6}} onClick={()=>{try{navigator.clipboard.writeText(JSON.stringify(vp,null,2));}catch{}toast.add("VP copied");}}>Copy</button></>}
+              <button className="btn btn-p" style={{ width: "100%", marginBottom: 8 }} onClick={buildVP}>Build Verifiable Presentation</button>
+              {vp && <><Jv data={vp} maxH={120} /><button className="btn btn-g btn-sm" style={{ marginTop: 6 }} onClick={() => { try { navigator.clipboard.writeText(JSON.stringify(vp, null, 2)); } catch { } toast.add("VP copied"); }}>Copy</button></>}
             </div>
           </div>
         </div>
@@ -475,51 +475,58 @@ function CredDetail({cred, toast}) {
 // ════════════════════════════════════════════════════════════════════════════
 // ISSUER TAB (unchanged from previous version)
 // ════════════════════════════════════════════════════════════════════════════
-function IssuerTab({gw,toast}) {
-  const [sub,setSub]=useState("setup");
+function IssuerTab({ gw, toast }) {
+  const [sub, setSub] = useState("setup");
   return (
     <div className="lay">
       <div className="sb">
-        <div style={{padding:"14px 12px 10px",borderBottom:"1px solid var(--line)",marginBottom:8}}>
-          <div className="pt" style={{fontSize:13}}>Issuer Agent</div><div className="mut">Government / University</div>
+        <div style={{ padding: "14px 12px 10px", borderBottom: "1px solid var(--line)", marginBottom: 8 }}>
+          <div className="pt" style={{ fontSize: 13 }}>Issuer Agent</div><div className="mut">Government / University</div>
         </div>
-        {["setup","issue","records"].map(t=>(
-          <button key={t} onClick={()=>setSub(t)} style={{display:"block",width:"100%",textAlign:"left",padding:"10px 16px",fontSize:10,letterSpacing:".1em",textTransform:"uppercase",color:sub===t?"var(--teal)":"var(--t2)",background:sub===t?"rgba(10,240,192,.07)":"none",border:"none",cursor:"pointer",fontFamily:"var(--sans)",fontWeight:700}}>
-            {t==="setup"?"① Setup & Connect":t==="issue"?"② Issue Credential":"③ Records & Revoke"}
+        {["setup", "issue", "records"].map(t => (
+          <button key={t} onClick={() => setSub(t)} style={{ display: "block", width: "100%", textAlign: "left", padding: "10px 16px", fontSize: 10, letterSpacing: ".1em", textTransform: "uppercase", color: sub === t ? "var(--teal)" : "var(--t2)", background: sub === t ? "rgba(10,240,192,.07)" : "none", border: "none", cursor: "pointer", fontFamily: "var(--sans)", fontWeight: 700 }}>
+            {t === "setup" ? "① Setup & Connect" : t === "issue" ? "② Issue Credential" : "③ Records & Revoke"}
           </button>
         ))}
       </div>
       <div className="main">
-        {sub==="setup"  && <IssuerSetup  toast={toast} gw={gw}/>}
-        {sub==="issue"  && <IssuerIssue  toast={toast} gw={gw}/>}
-        {sub==="records"&& <IssuerRecords toast={toast} gw={gw}/>}
+        {sub === "setup" && <IssuerSetup toast={toast} gw={gw} />}
+        {sub === "issue" && <IssuerIssue toast={toast} gw={gw} />}
+        {sub === "records" && <IssuerRecords toast={toast} gw={gw} />}
       </div>
     </div>
   );
 }
-function IssuerSetup({toast,gw}) {
-  const [inv,setInv]=useState(null);const [conns,setConns]=useState([]);const [schemas,setSchemas]=useState([]);const [defs,setDefs]=useState([]);const [busy,setBusy]=useState("");
-  const [sName,setSName]=useState("Degree_Schema");const [sVer,setSVer]=useState("1.0");const [sAttrs,setSAttrs]=useState("name, degree, university, gpa, date_issued");
-  const [defSchema,setDefSchema]=useState("");const [defTag,setDefTag]=useState("default");
-  const reload=async()=>{
-    try{setConns((await get("/issuer/connections")).results||[]);}catch{}
-    try{setSchemas((await get("/issuer/schemas-full")).schemas||[]);}catch{}
-    try{setDefs((await get("/issuer/credential-definitions")).credential_definition_ids||[]);}catch{}
+function IssuerSetup({ toast, gw }) {
+  const [inv, setInv] = useState(null); const [conns, setConns] = useState([]); const [schemas, setSchemas] = useState([]); const [defs, setDefs] = useState([]); const [busy, setBusy] = useState("");
+  const [sName, setSName] = useState("Degree_Schema"); const [sVer, setSVer] = useState("1.0"); const [sAttrs, setSAttrs] = useState("name, degree, university, gpa, date_issued");
+  const [defSchema, setDefSchema] = useState(""); const [defTag, setDefTag] = useState("default");
+  const reload = async () => {
+    try { setConns((await get("/issuer/connections")).results || []); } catch { }
+    try { setSchemas((await get("/issuer/schemas-full")).schemas || []); } catch { }
+    try { setDefs((await get("/issuer/credential-definitions")).credential_definition_ids || []); } catch { }
   };
-  useEffect(()=>{reload();},[]);
-  useEffect(()=>gw.on("connection_event",()=>setTimeout(reload,2000)),[]);
+  useEffect(() => { reload(); }, []);
+  useEffect(() => gw.on("connection_event", () => setTimeout(reload, 2000)), []);
   return (
     <>
       <div className="pt">Setup & Connect</div><div className="ps">Do these steps once before issuing credentials.</div>
       <div className="col2">
         <div>
           <div className="card">
+            <div className="ch"><span className="ct">Step 0 — Provision Public DID</span></div>
+            <div className="cb">
+              <div className="mut mb8">Register the Issuer DID on the ledger so you can publish schemas.</div>
+              <button className="btn btn-p" style={{ width: "100%" }} onClick={async () => { setBusy("provision"); try { const d = await post("/issuer/provision-did"); toast.add(d.message + ": " + d.did); } catch (e) { toast.add(e.message, "err"); } setBusy(""); }} disabled={busy === "provision"}>{busy === "provision" ? <Sp /> : "Provision DID"}</button>
+            </div>
+          </div>
+          <div className="card">
             <div className="ch"><span className="ct">Step 1 — Create Invitation</span></div>
             <div className="cb">
               <div className="mut mb8">Generate an OOB invitation for the holder wallet.</div>
-              <button className="btn btn-p" style={{width:"100%"}} onClick={async()=>{setBusy("inv");try{const d=await post("/issuer/create-invitation");setInv(d);toast.add("Invitation created");}catch(e){toast.add(e.message,"err");}setBusy("");}} disabled={busy==="inv"}>{busy==="inv"?<Sp/>:"Generate Invitation"}</button>
-              {inv&&<><div className="inv-box">{JSON.stringify(inv.invitation)}</div><button className="btn btn-g btn-sm" style={{marginTop:6}} onClick={()=>{try{navigator.clipboard.writeText(JSON.stringify(inv.invitation));}catch{}toast.add("Copied");}}>Copy Invitation JSON</button></>}
-              {conns.length>0&&<div style={{marginTop:10}}><div className="mut mb8">Connections:</div>{conns.slice(0,5).map(c=><div key={c.connection_id} className="flex ic gap8" style={{padding:"4px 0",fontSize:10}}><span className={`badge ${c.state==="active"||c.state==="completed"?"bg":"ba"}`}>{c.state}</span><span className="trunc" style={{flex:1}}>{c.their_label||c.connection_id.slice(0,20)}</span></div>)}</div>}
+              <button className="btn btn-p" style={{ width: "100%" }} onClick={async () => { setBusy("inv"); try { const d = await post("/issuer/create-invitation"); setInv(d); toast.add("Invitation created"); } catch (e) { toast.add(e.message, "err"); } setBusy(""); }} disabled={busy === "inv"}>{busy === "inv" ? <Sp /> : "Generate Invitation"}</button>
+              {inv && <><div className="inv-box">{JSON.stringify(inv.invitation)}</div><button className="btn btn-g btn-sm" style={{ marginTop: 6 }} onClick={() => { try { navigator.clipboard.writeText(JSON.stringify(inv.invitation)); } catch { } toast.add("Copied"); }}>Copy Invitation JSON</button></>}
+              {conns.length > 0 && <div style={{ marginTop: 10 }}><div className="mut mb8">Connections:</div>{conns.slice(0, 5).map(c => <div key={c.connection_id} className="flex ic gap8" style={{ padding: "4px 0", fontSize: 10 }}><span className={`badge ${c.state === "active" || c.state === "completed" ? "bg" : "ba"}`}>{c.state}</span><span className="trunc" style={{ flex: 1 }}>{c.their_label || c.connection_id.slice(0, 20)}</span></div>)}</div>}
             </div>
           </div>
         </div>
@@ -527,20 +534,20 @@ function IssuerSetup({toast,gw}) {
           <div className="card">
             <div className="ch"><span className="ct">Step 2 — Publish Schema</span></div>
             <div className="cb">
-              <div className="f"><label className="lbl">Schema Name</label><input className="inp" value={sName} onChange={e=>setSName(e.target.value)}/></div>
-              <div className="f"><label className="lbl">Version</label><input className="inp" value={sVer} onChange={e=>setSVer(e.target.value)} style={{width:80}}/></div>
-              <div className="f"><label className="lbl">Attributes</label><input className="inp" value={sAttrs} onChange={e=>setSAttrs(e.target.value)}/></div>
-              <button className="btn btn-p" style={{width:"100%"}} onClick={async()=>{const attrs=sAttrs.split(",").map(a=>a.trim()).filter(Boolean);setBusy("schema");try{const d=await post("/issuer/publish-schema",{schema_name:sName,schema_version:sVer,attributes:attrs});toast.add(`Schema: ${d.schema_id}`);setDefSchema(d.schema_id);await reload();}catch(e){toast.add(e.message,"err");}setBusy("");}} disabled={busy==="schema"}>{busy==="schema"?<Sp/>:"Publish to Ledger"}</button>
-              {schemas.length>0&&<div style={{marginTop:8}}>{schemas.map(s=><div key={s.id} style={{fontSize:9,color:"var(--teal)",marginBottom:2}}>{s.id}</div>)}</div>}
+              <div className="f"><label className="lbl">Schema Name</label><input className="inp" value={sName} onChange={e => setSName(e.target.value)} /></div>
+              <div className="f"><label className="lbl">Version</label><input className="inp" value={sVer} onChange={e => setSVer(e.target.value)} style={{ width: 80 }} /></div>
+              <div className="f"><label className="lbl">Attributes</label><input className="inp" value={sAttrs} onChange={e => setSAttrs(e.target.value)} /></div>
+              <button className="btn btn-p" style={{ width: "100%" }} onClick={async () => { const attrs = sAttrs.split(",").map(a => a.trim()).filter(Boolean); setBusy("schema"); try { const d = await post("/issuer/publish-schema", { schema_name: sName, schema_version: sVer, attributes: attrs }); toast.add(`Schema: ${d.schema_id}`); setDefSchema(d.schema_id); await reload(); } catch (e) { toast.add(e.message, "err"); } setBusy(""); }} disabled={busy === "schema"}>{busy === "schema" ? <Sp /> : "Publish to Ledger"}</button>
+              {schemas.length > 0 && <div style={{ marginTop: 8 }}>{schemas.map(s => <div key={s.id} style={{ fontSize: 9, color: "var(--teal)", marginBottom: 2 }}>{s.id}</div>)}</div>}
             </div>
           </div>
           <div className="card">
             <div className="ch"><span className="ct">Step 3 — Publish Cred Def</span></div>
             <div className="cb">
-              <div className="f"><label className="lbl">Schema</label><select className="sel" value={defSchema} onChange={e=>setDefSchema(e.target.value)}><option value="">— select —</option>{schemas.map(s=><option key={s.id} value={s.id}>{s.name||s.id}</option>)}</select></div>
-              <div className="f"><label className="lbl">Tag</label><input className="inp" value={defTag} onChange={e=>setDefTag(e.target.value)} style={{width:120}}/></div>
-              <button className="btn btn-p" style={{width:"100%"}} onClick={async()=>{const sid=defSchema||schemas[0]?.id;if(!sid){toast.add("Select schema","warn");return;}setBusy("def");try{const d=await post("/issuer/publish-cred-def",{schema_id:sid,tag:defTag});toast.add(`Cred def: ${d.credential_definition_id}`);await reload();}catch(e){toast.add(e.message,"err");}setBusy("");}} disabled={busy==="def"}>{busy==="def"?<Sp/>:"Publish Cred Def"}</button>
-              {defs.length>0&&<div style={{marginTop:8}}>{defs.map(d=><div key={d} style={{fontSize:9,color:"var(--teal)",marginBottom:2}}>{d}</div>)}</div>}
+              <div className="f"><label className="lbl">Schema</label><select className="sel" value={defSchema} onChange={e => setDefSchema(e.target.value)}><option value="">— select —</option>{schemas.map(s => <option key={s.id} value={s.id}>{s.name || s.id}</option>)}</select></div>
+              <div className="f"><label className="lbl">Tag</label><input className="inp" value={defTag} onChange={e => setDefTag(e.target.value)} style={{ width: 120 }} /></div>
+              <button className="btn btn-p" style={{ width: "100%" }} onClick={async () => { const sid = defSchema || schemas[0]?.id; if (!sid) { toast.add("Select schema", "warn"); return; } setBusy("def"); try { const d = await post("/issuer/publish-cred-def", { schema_id: sid, tag: defTag }); toast.add(`Cred def: ${d.credential_definition_id}`); await reload(); } catch (e) { toast.add(e.message, "err"); } setBusy(""); }} disabled={busy === "def"}>{busy === "def" ? <Sp /> : "Publish Cred Def"}</button>
+              {defs.length > 0 && <div style={{ marginTop: 8 }}>{defs.map(d => <div key={d} style={{ fontSize: 9, color: "var(--teal)", marginBottom: 2 }}>{d}</div>)}</div>}
             </div>
           </div>
         </div>
@@ -549,65 +556,66 @@ function IssuerSetup({toast,gw}) {
     </>
   );
 }
-function IssuerIssue({toast,gw}) {
-  const [conns,setConns]=useState([]);const [defs,setDefs]=useState([]);const [connId,setConnId]=useState("");const [defId,setDefId]=useState("");const [attrFields,setAttrFields]=useState([{name:"",value:""}]);const [busy,setBusy]=useState(false);
-  const reload=async()=>{
-    try{setConns((await get("/issuer/connections")).results?.filter(c=>c.state==="active"||c.state==="completed")||[]);}catch{}
-    try{const dl=(await get("/issuer/credential-definitions")).credential_definition_ids||[];setDefs(dl);if(dl.length===1&&!defId)setDefId(dl[0]);}catch{}
+function IssuerIssue({ toast, gw }) {
+  const [conns, setConns] = useState([]); const [defs, setDefs] = useState([]); const [connId, setConnId] = useState(""); const [defId, setDefId] = useState(""); const [attrFields, setAttrFields] = useState([{ name: "", value: "" }]); const [busy, setBusy] = useState(false);
+  const reload = async () => {
+    try { setConns((await get("/issuer/connections")).results?.filter(c => c.state === "active" || c.state === "completed") || []); } catch { }
+    try { const dl = (await get("/issuer/credential-definitions")).credential_definition_ids || []; setDefs(dl); if (dl.length === 1 && !defId) setDefId(dl[0]); } catch { }
   };
-  useEffect(()=>{reload();},[]);
-  useEffect(()=>gw.on("cred_def_published",()=>setTimeout(reload,1500)),[]);
-  useEffect(()=>gw.on("connection_event",()=>setTimeout(reload,1500)),[]);
-  const issue=async()=>{
-    if(!connId){toast.add("Select connection","warn");return;}if(!defId){toast.add("Select cred def","warn");return;}
-    const attrs={};attrFields.forEach(f=>{if(f.name.trim())attrs[f.name.trim()]=f.value;});
-    if(Object.keys(attrs).length===0){toast.add("Add attributes","warn");return;}
-    setBusy(true);try{await post("/issuer/issue",{connection_id:connId,cred_def_id:defId,attributes:attrs});toast.add("Credential offer sent");}catch(e){toast.add(e.message,"err");}setBusy(false);
+  useEffect(() => { reload(); }, []);
+  useEffect(() => gw.on("cred_def_published", () => setTimeout(reload, 1500)), []);
+  useEffect(() => gw.on("connection_event", () => setTimeout(reload, 1500)), []);
+  const issue = async () => {
+    if (!connId) { toast.add("Select connection", "warn"); return; } if (!defId) { toast.add("Select cred def", "warn"); return; }
+    const attrs = {}; attrFields.forEach(f => { if (f.name.trim()) attrs[f.name.trim()] = f.value; });
+    if (Object.keys(attrs).length === 0) { toast.add("Add attributes", "warn"); return; }
+    setBusy(true); try { await post("/issuer/issue", { connection_id: connId, cred_def_id: defId, attributes: attrs }); toast.add("Credential offer sent"); } catch (e) { toast.add(e.message, "err"); } setBusy(false);
   };
   return (
     <>
       <div className="pt">Issue Credential</div><div className="ps">Send a credential offer to a connected holder.</div>
       <div className="col2">
         <div className="card"><div className="ch"><span className="ct">Recipient</span></div><div className="cb">
-          <div className="f"><label className="lbl">Connection</label><select className="sel" value={connId} onChange={e=>setConnId(e.target.value)}><option value="">— select —</option>{conns.map(c=><option key={c.connection_id} value={c.connection_id}>{c.their_label||c.connection_id.slice(0,20)}</option>)}</select>{conns.length===0&&<div className="mut" style={{marginTop:5}}>No active connections. Do Setup first.</div>}</div>
-          <div className="f"><label className="lbl">Credential Def</label><select className="sel" value={defId} onChange={e=>setDefId(e.target.value)}><option value="">— select —</option>{defs.map(d=><option key={d} value={d}>{d.split(":").slice(-2).join(":")}</option>)}</select>{defs.length===0&&<div className="mut" style={{marginTop:5}}>No cred defs. Do Setup first.</div>}</div>
+          <div className="f"><label className="lbl">Connection</label><select className="sel" value={connId} onChange={e => setConnId(e.target.value)}><option value="">— select —</option>{conns.map(c => <option key={c.connection_id} value={c.connection_id}>{c.their_label || c.connection_id.slice(0, 20)}</option>)}</select>{conns.length === 0 && <div className="mut" style={{ marginTop: 5 }}>No active connections. Do Setup first.</div>}</div>
+          <div className="f"><label className="lbl">Credential Def</label><select className="sel" value={defId} onChange={e => setDefId(e.target.value)}><option value="">— select —</option>{defs.map(d => <option key={d} value={d}>{d.split(":").slice(-2).join(":")}</option>)}</select>{defs.length === 0 && <div className="mut" style={{ marginTop: 5 }}>No cred defs. Do Setup first.</div>}</div>
           <button className="btn btn-g btn-sm" onClick={reload}>↻ Refresh</button>
         </div></div>
         <div>
           <div className="card"><div className="ch"><span className="ct">Attribute Values</span></div><div className="cb">
-            {attrFields.map((f,i)=>(
+            {attrFields.map((f, i) => (
               <div key={i} className="flex gap8 mb8 ic">
-                <input className="inp" style={{flex:1}} placeholder="name" value={f.name} onChange={e=>setAttrFields(p=>p.map((x,j)=>j===i?{...x,name:e.target.value}:x))}/>
-                <input className="inp" style={{flex:1}} placeholder="value" value={f.value} onChange={e=>setAttrFields(p=>p.map((x,j)=>j===i?{...x,value:e.target.value}:x))}/>
-                {attrFields.length>1&&<button className="btn btn-d btn-sm" onClick={()=>setAttrFields(p=>p.filter((_,j)=>j!==i))} style={{padding:"5px 8px"}}>×</button>}
+                <input className="inp" style={{ flex: 1 }} placeholder="name" value={f.name} onChange={e => setAttrFields(p => p.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
+                <input className="inp" style={{ flex: 1 }} placeholder="value" value={f.value} onChange={e => setAttrFields(p => p.map((x, j) => j === i ? { ...x, value: e.target.value } : x))} />
+                {attrFields.length > 1 && <button className="btn btn-d btn-sm" onClick={() => setAttrFields(p => p.filter((_, j) => j !== i))} style={{ padding: "5px 8px" }}>×</button>}
               </div>
             ))}
-            <button className="btn btn-g btn-sm" onClick={()=>setAttrFields(p=>[...p,{name:"",value:""}])}>+ attr</button>
+            <button className="btn btn-g btn-sm" onClick={() => setAttrFields(p => [...p, { name: "", value: "" }])}>+ attr</button>
           </div></div>
-          <button className="btn btn-p" style={{width:"100%",marginTop:4}} onClick={issue} disabled={busy}>{busy?<Sp/>:"Send Credential Offer"}</button>
-          <div className="mut" style={{marginTop:8}}>Holder sees this in Wallet → Offers.</div>
+          <button className="btn btn-p" style={{ width: "100%", marginTop: 4 }} onClick={issue} disabled={busy}>{busy ? <Sp /> : "Send Credential Offer"}</button>
+          <div className="mut" style={{ marginTop: 8 }}>Holder sees this in Wallet → Offers.</div>
         </div>
       </div>
     </>
   );
 }
-function IssuerRecords({toast,gw}) {
-  const [issued,setIssued]=useState([]);const [busy,setBusy]=useState({});
-  const reload=async()=>{try{setIssued((await get("/issuer/issued")).results||[]);}catch{}};
-  useEffect(()=>{reload();},[]);
-  useEffect(()=>gw.on("credential_issued",()=>setTimeout(reload,2000)),[]);
+function IssuerRecords({ toast, gw }) {
+  const [issued, setIssued] = useState([]); const [busy, setBusy] = useState({});
+  const reload = async () => { try { setIssued((await get("/issuer/issued")).results || []); } catch { } };
+  useEffect(() => { reload(); }, []);
+  useEffect(() => gw.on("credential_issued", () => setTimeout(reload, 2000)), []);
   return (
     <>
       <div className="pt">Issued Records</div><div className="ps">Revoke requires 3-of-5 governance votes.</div>
-      <div className="card"><div className="cb" style={{padding:0}}>
+      <div className="card"><div className="cb" style={{ padding: 0 }}>
         <table className="tbl"><thead><tr><th>ID</th><th>Connection</th><th>Cred Def</th><th>State</th><th></th></tr></thead>
-        <tbody>
-          {issued.length===0&&<tr><td colSpan={5} style={{textAlign:"center",color:"var(--t2)",padding:20}}>No records</td></tr>}
-          {issued.map((row,i)=>{const r=row.cred_ex_record||row;const id=r.cred_ex_id||String(i);const cdId=(r.by_format?.cred_offer?.indy?.cred_def_id||r.cred_def_id||"—").split(":").slice(-2).join(":");
-          return <tr key={id}><td className="mono trunc" style={{fontSize:9,maxWidth:130}}>{id.slice(0,18)}…</td><td style={{fontSize:9}}>{r.connection_id?.slice(0,14)||"—"}</td><td style={{fontSize:9}}>{cdId}</td><td><span className={`badge ${r.state==="credential_acked"||r.state==="done"?"bg":r.state==="abandoned"?"br":"ba"}`}>{r.state}</span></td>
-          <td>{(r.state==="credential_acked"||r.state==="done")&&<button className="btn btn-d btn-sm" onClick={async()=>{setBusy(p=>({...p,[id]:true}));try{await post("/issuer/revoke",{cred_ex_id:id});toast.add("Revocation submitted","warn");setTimeout(reload,1500);}catch(e){toast.add(e.message,"err");}setBusy(p=>({...p,[id]:false}));}} disabled={busy[id]}>{busy[id]?<Sp/>:"Revoke"}</button>}</td></tr>;
-          })}
-        </tbody></table>
+          <tbody>
+            {issued.length === 0 && <tr><td colSpan={5} style={{ textAlign: "center", color: "var(--t2)", padding: 20 }}>No records</td></tr>}
+            {issued.map((row, i) => {
+              const r = row.cred_ex_record || row; const id = r.cred_ex_id || String(i); const cdId = (r.by_format?.cred_offer?.indy?.cred_def_id || r.cred_def_id || "—").split(":").slice(-2).join(":");
+              return <tr key={id}><td className="mono trunc" style={{ fontSize: 9, maxWidth: 130 }}>{id.slice(0, 18)}…</td><td style={{ fontSize: 9 }}>{r.connection_id?.slice(0, 14) || "—"}</td><td style={{ fontSize: 9 }}>{cdId}</td><td><span className={`badge ${r.state === "credential_acked" || r.state === "done" ? "bg" : r.state === "abandoned" ? "br" : "ba"}`}>{r.state}</span></td>
+                <td>{(r.state === "credential_acked" || r.state === "done") && <button className="btn btn-d btn-sm" onClick={async () => { setBusy(p => ({ ...p, [id]: true })); try { await post("/issuer/revoke", { cred_ex_id: id }); toast.add("Revocation submitted", "warn"); setTimeout(reload, 1500); } catch (e) { toast.add(e.message, "err"); } setBusy(p => ({ ...p, [id]: false })); }} disabled={busy[id]}>{busy[id] ? <Sp /> : "Revoke"}</button>}</td></tr>;
+            })}
+          </tbody></table>
       </div></div>
       <button className="btn btn-g btn-sm" onClick={reload}>↻ Refresh</button>
     </>
@@ -619,121 +627,121 @@ function IssuerRecords({toast,gw}) {
 // ════════════════════════════════════════════════════════════════════════════
 
 const PIPELINE_STEPS = [
-  { key:"challenge",  label:"Challenge Issued",        detail:"Cryptographic nonce generated" },
-  { key:"sent",       label:"Proof Request Sent",       detail:"DIDComm → Holder wallet" },
-  { key:"received",   label:"Holder Presenting",        detail:"Holder sending credentials…" },
-  { key:"zkp",        label:"ZKP Revocation Check",     detail:"Accumulator non-membership proof" },
-  { key:"verify",     label:"Signature Verification",   detail:"Issuer DID resolved on Indy ledger" },
-  { key:"threshold",  label:"Threshold Token Issued",   detail:"k-of-n validator signatures" },
+  { key: "challenge", label: "Challenge Issued", detail: "Cryptographic nonce generated" },
+  { key: "sent", label: "Proof Request Sent", detail: "DIDComm → Holder wallet" },
+  { key: "received", label: "Holder Presenting", detail: "Holder sending credentials…" },
+  { key: "zkp", label: "ZKP Revocation Check", detail: "Accumulator non-membership proof" },
+  { key: "verify", label: "Signature Verification", detail: "Issuer DID resolved on Indy ledger" },
+  { key: "threshold", label: "Threshold Token Issued", detail: "k-of-n validator signatures" },
 ];
 
-function RPTab({gw, toast}) {
+function RPTab({ gw, toast }) {
   // Portal state: idle | qr | waiting | verifying | success | fail
-  const [phase,     setPhase]    = useState("idle");
-  const [challenge, setChallenge]= useState(null);
-  const [conns,     setConns]    = useState([]);
-  const [connId,    setConnId]   = useState("");
-  const [reqAttrs,  setReqAttrs] = useState("degree,university");
-  const [result,    setResult]   = useState(null);
-  const [pipeState, setPipeState]= useState({});   // key → "wait"|"active"|"done"|"fail"
-  const [busy,      setBusy]     = useState("");
+  const [phase, setPhase] = useState("idle");
+  const [challenge, setChallenge] = useState(null);
+  const [conns, setConns] = useState([]);
+  const [connId, setConnId] = useState("");
+  const [reqAttrs, setReqAttrs] = useState("degree,university");
+  const [result, setResult] = useState(null);
+  const [pipeState, setPipeState] = useState({});   // key → "wait"|"active"|"done"|"fail"
+  const [busy, setBusy] = useState("");
   const pollRef = useRef(null);
-  const timerRef= useRef(null);
-  const [timer, setTimer]= useState(300);
+  const timerRef = useRef(null);
+  const [timer, setTimer] = useState(300);
 
   const loadConns = async () => {
     try {
-      const all=(await get("/verifier/connections")).results||[];
-      setConns(all.filter(c=>c.state==="active"||c.state==="completed"));
-    } catch {}
+      const all = (await get("/verifier/connections")).results || [];
+      setConns(all.filter(c => c.state === "active" || c.state === "completed"));
+    } catch { }
   };
-  useEffect(()=>{ loadConns(); },[]);
-  useEffect(()=>gw.on("connection_event",()=>setTimeout(loadConns,2000)),[]);
+  useEffect(() => { loadConns(); }, []);
+  useEffect(() => gw.on("connection_event", () => setTimeout(loadConns, 2000)), []);
 
   // Listen for proof events to advance pipeline
-  useEffect(()=>gw.on("proof_event",async e=>{
-    const st=e.payload?.state||e.payload?.topic;
-    if (st==="presentation-received"||st==="presentation_received") {
-      setPipeState(p=>({...p,received:"done",zkp:"active"}));
+  useEffect(() => gw.on("proof_event", async e => {
+    const st = e.payload?.state || e.payload?.topic;
+    if (st === "presentation-received" || st === "presentation_received") {
+      setPipeState(p => ({ ...p, received: "done", zkp: "active" }));
     }
-    if (st==="verified") {
-      setPipeState(p=>({...p,received:"done",zkp:"done",verify:"done",threshold:"active"}));
+    if (st === "verified") {
+      setPipeState(p => ({ ...p, received: "done", zkp: "done", verify: "done", threshold: "active" }));
       if (challenge?.exchange_id) {
-        setTimeout(()=>pollResult(challenge.exchange_id),1500);
+        setTimeout(() => pollResult(challenge.exchange_id), 1500);
       }
     }
-  }),[challenge]);
+  }), [challenge]);
 
-  const pipeSet=(key,val)=>setPipeState(p=>({...p,[key]:val}));
+  const pipeSet = (key, val) => setPipeState(p => ({ ...p, [key]: val }));
 
   const startVerification = async () => {
-    if (!connId) { toast.add("Select holder connection first","warn"); return; }
+    if (!connId) { toast.add("Select holder connection first", "warn"); return; }
     setBusy("start");
     // Reset state
     setPhase("qr"); setResult(null);
-    setPipeState({challenge:"active"});
+    setPipeState({ challenge: "active" });
 
     try {
       // Issue challenge
       const ch = await post("/verifier/challenge");
-      setChallenge({...ch, exchange_id:null});
-      pipeSet("challenge","done");
+      setChallenge({ ...ch, exchange_id: null });
+      pipeSet("challenge", "done");
       setTimer(300);
       clearInterval(timerRef.current);
-      timerRef.current=setInterval(()=>setTimer(t=>{if(t<=1){clearInterval(timerRef.current);return 0;}return t-1;}),1000);
+      timerRef.current = setInterval(() => setTimer(t => { if (t <= 1) { clearInterval(timerRef.current); return 0; } return t - 1; }), 1000);
 
       // Short pause for QR display, then auto-send
-      setTimeout(async()=>{
+      setTimeout(async () => {
         try {
-          pipeSet("sent","active");
-          const attrs={};
-          reqAttrs.split(",").map(a=>a.trim()).filter(Boolean).forEach((a,i)=>{attrs[`attr_${i}`]={name:a};});
-          const d=await post("/verifier/request-proof",{connection_id:connId,nonce:ch.nonce,requested_attributes:attrs,name:`SIDAK Verification — ${ch.code}`});
-          setChallenge(prev=>({...prev,exchange_id:d.presentation_exchange_id}));
-          pipeSet("sent","done"); pipeSet("received","active");
+          pipeSet("sent", "active");
+          const attrs = {};
+          reqAttrs.split(",").map(a => a.trim()).filter(Boolean).forEach((a, i) => { attrs[`attr_${i}`] = { name: a }; });
+          const d = await post("/verifier/request-proof", { connection_id: connId, nonce: ch.nonce, requested_attributes: attrs, name: `SIDAK Verification — ${ch.code}` });
+          setChallenge(prev => ({ ...prev, exchange_id: d.presentation_exchange_id }));
+          pipeSet("sent", "done"); pipeSet("received", "active");
           setPhase("waiting");
           toast.add("Proof request sent — waiting for holder to approve");
           // Start polling
           clearInterval(pollRef.current);
-          let n=0;
-          pollRef.current=setInterval(async()=>{
-            if(++n>60){clearInterval(pollRef.current);return;}
-            if(d.presentation_exchange_id) await pollResult(d.presentation_exchange_id);
-          },2000);
-        } catch(e){ toast.add(e.message,"err"); setBusy(""); }
+          let n = 0;
+          pollRef.current = setInterval(async () => {
+            if (++n > 60) { clearInterval(pollRef.current); return; }
+            if (d.presentation_exchange_id) await pollResult(d.presentation_exchange_id);
+          }, 2000);
+        } catch (e) { toast.add(e.message, "err"); setBusy(""); }
       }, 1500);
-    } catch(e){ toast.add(e.message,"err"); setPhase("idle"); }
+    } catch (e) { toast.add(e.message, "err"); setPhase("idle"); }
     setBusy("");
   };
 
   const pollResult = async (exchangeId) => {
     try {
-      const d=await get(`/verifier/result/${exchangeId}`);
-      if (d.state==="verified"||(d.verified!==undefined&&d.verified!==null)) {
+      const d = await get(`/verifier/result/${exchangeId}`);
+      if (d.state === "verified" || (d.verified !== undefined && d.verified !== null)) {
         clearInterval(pollRef.current);
-        const ok=d.verified==="true"||d.verified===true;
-        setPipeState({challenge:"done",sent:"done",received:"done",zkp:"done",verify:"done",threshold:ok?"done":"fail"});
+        const ok = d.verified === "true" || d.verified === true;
+        setPipeState({ challenge: "done", sent: "done", received: "done", zkp: "done", verify: "done", threshold: ok ? "done" : "fail" });
         if (ok) {
           // Fetch threshold token if not yet in result
-          let tokenData=d.threshold_token;
+          let tokenData = d.threshold_token;
           if (!tokenData) {
             try {
-              const t=await get(`/verifier/result/${exchangeId}`);
-              tokenData=t.threshold_token;
-            } catch {}
+              const t = await get(`/verifier/result/${exchangeId}`);
+              tokenData = t.threshold_token;
+            } catch { }
           }
-          setResult({...d,threshold_token:tokenData});
+          setResult({ ...d, threshold_token: tokenData });
           setPhase("success");
           toast.add("✓ Identity verified — welcome!");
         } else {
           setResult(d); setPhase("fail");
-          toast.add("Verification failed","err");
+          toast.add("Verification failed", "err");
         }
       }
-    } catch {}
+    } catch { }
   };
 
-  const reset=()=>{
+  const reset = () => {
     setPhase("idle"); setChallenge(null); setResult(null); setPipeState({});
     clearInterval(pollRef.current); clearInterval(timerRef.current);
   };
@@ -752,29 +760,29 @@ function RPTab({gw, toast}) {
           </div>
         </div>
         <div className="portal-status">
-          <span className={`${gw.live?"live-dot":"dead-dot"}`}/>
-          {gw.live?"LIVE":"RECONNECTING"}
+          <span className={`${gw.live ? "live-dot" : "dead-dot"}`} />
+          {gw.live ? "LIVE" : "RECONNECTING"}
         </div>
       </div>
 
       {/* Setup bar (hidden in success state) */}
-      {phase!=="success" && (
-        <div style={{background:"rgba(11,16,23,.6)",borderBottom:"1px solid var(--line)",padding:"8px 24px",display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-          <select className="sel" style={{maxWidth:220}} value={connId} onChange={e=>setConnId(e.target.value)}>
+      {phase !== "success" && (
+        <div style={{ background: "rgba(11,16,23,.6)", borderBottom: "1px solid var(--line)", padding: "8px 24px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <select className="sel" style={{ maxWidth: 220 }} value={connId} onChange={e => setConnId(e.target.value)}>
             <option value="">— select holder connection —</option>
-            {conns.map(c=><option key={c.connection_id} value={c.connection_id}>{c.their_label||c.connection_id.slice(0,20)}</option>)}
+            {conns.map(c => <option key={c.connection_id} value={c.connection_id}>{c.their_label || c.connection_id.slice(0, 20)}</option>)}
           </select>
-          <input className="inp" style={{maxWidth:260,flex:1}} placeholder="Requested attrs: degree,university,name" value={reqAttrs} onChange={e=>setReqAttrs(e.target.value)}/>
-          {phase!=="idle" && <button className="btn btn-d btn-sm" onClick={reset}>↺ Reset</button>}
-          {conns.length===0 && <span className="mut">No connections — holder must connect via Issuer Setup first</span>}
+          <input className="inp" style={{ maxWidth: 260, flex: 1 }} placeholder="Requested attrs: degree,university,name" value={reqAttrs} onChange={e => setReqAttrs(e.target.value)} />
+          {phase !== "idle" && <button className="btn btn-d btn-sm" onClick={reset}>↺ Reset</button>}
+          {conns.length === 0 && <span className="mut">No connections — holder must connect via Issuer Setup first</span>}
           {/* Invite holder to verifier */}
-          <button className="btn btn-g btn-sm" onClick={async()=>{
-            try{
-              const d=await post("/verifier/invitation");
-              const inv=d.invitation_url||JSON.stringify(d.invitation);
-              try{navigator.clipboard.writeText(inv);}catch{}
+          <button className="btn btn-g btn-sm" onClick={async () => {
+            try {
+              const d = await post("/verifier/invitation");
+              const inv = d.invitation_url || JSON.stringify(d.invitation);
+              try { navigator.clipboard.writeText(inv); } catch { }
               toast.add("Verifier invitation copied! Paste in Holder → Connect section");
-            }catch(e){toast.add(e.message,"err");}
+            } catch (e) { toast.add(e.message, "err"); }
           }}>+ Invite Wallet</button>
         </div>
       )}
@@ -783,96 +791,96 @@ function RPTab({gw, toast}) {
       <div className="portal-body">
 
         {/* ── IDLE ── */}
-        {phase==="idle" && (
+        {phase === "idle" && (
           <div className="portal-card">
-            <div style={{fontSize:40,marginBottom:16}}>🏛</div>
+            <div style={{ fontSize: 40, marginBottom: 16 }}>🏛</div>
             <h1>Identity Verification Required</h1>
             <p>SIDAK uses Self-Sovereign Identity technology. Your credentials are verified directly from your digital wallet — no data is stored on this server.</p>
-            <button className="btn btn-p btn-xl" onClick={startVerification} disabled={busy==="start"||!connId} style={{width:"100%",marginBottom:16}}>
-              {busy==="start"?<><Sp/>Initiating…</>:"Verify My Identity →"}
+            <button className="btn btn-p btn-xl" onClick={startVerification} disabled={busy === "start" || !connId} style={{ width: "100%", marginBottom: 16 }}>
+              {busy === "start" ? <><Sp />Initiating…</> : "Verify My Identity →"}
             </button>
-            {!connId && <div className="mut" style={{fontSize:10,textAlign:"center"}}>Select a holder connection in the setup bar above</div>}
-            <div style={{marginTop:20,display:"flex",gap:16,justifyContent:"center",flexWrap:"wrap"}}>
-              {["🔒 Zero-knowledge proof","⛓ Blockchain-anchored","👁 No data stored"].map(f=>(
-                <div key={f} style={{fontSize:10,color:"var(--t2)",display:"flex",alignItems:"center",gap:4}}>{f}</div>
+            {!connId && <div className="mut" style={{ fontSize: 10, textAlign: "center" }}>Select a holder connection in the setup bar above</div>}
+            <div style={{ marginTop: 20, display: "flex", gap: 16, justifyContent: "center", flexWrap: "wrap" }}>
+              {["🔒 Zero-knowledge proof", "⛓ Blockchain-anchored", "👁 No data stored"].map(f => (
+                <div key={f} style={{ fontSize: 10, color: "var(--t2)", display: "flex", alignItems: "center", gap: 4 }}>{f}</div>
               ))}
             </div>
           </div>
         )}
 
         {/* ── QR + WAITING ── */}
-        {(phase==="qr"||phase==="waiting") && challenge && (
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:24,maxWidth:820,width:"100%"}}>
+        {(phase === "qr" || phase === "waiting") && challenge && (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24, maxWidth: 820, width: "100%" }}>
             {/* Left: QR + code */}
-            <div className="portal-card" style={{display:"flex",flexDirection:"column",alignItems:"center"}}>
-              <div style={{fontSize:11,letterSpacing:".1em",textTransform:"uppercase",color:"var(--t2)",marginBottom:12}}>
-                {phase==="qr"?"Scan with Wallet App":"Waiting for Wallet…"}
+            <div className="portal-card" style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+              <div style={{ fontSize: 11, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--t2)", marginBottom: 12 }}>
+                {phase === "qr" ? "Scan with Wallet App" : "Waiting for Wallet…"}
               </div>
               <div className="qr-wrap">
-                <QRCode data={qrData} size={160}/>
+                <QRCode data={qrData} size={160} />
               </div>
-              <div style={{fontSize:12,color:"var(--t2)",marginBottom:6}}>or use browser wallet below</div>
-              <div style={{fontSize:36,fontFamily:"var(--mono)",fontWeight:700,letterSpacing:".35em",color:"var(--teal)",textShadow:"0 0 20px rgba(10,240,192,.4)",margin:"8px 0"}}>
+              <div style={{ fontSize: 12, color: "var(--t2)", marginBottom: 6 }}>or use browser wallet below</div>
+              <div style={{ fontSize: 36, fontFamily: "var(--mono)", fontWeight: 700, letterSpacing: ".35em", color: "var(--teal)", textShadow: "0 0 20px rgba(10,240,192,.4)", margin: "8px 0" }}>
                 {challenge.code}
               </div>
-              {timer>0 && <div className="mut">Expires in {Math.floor(timer/60)}:{String(timer%60).padStart(2,"0")}</div>}
-              {phase==="waiting" && (
-                <div style={{marginTop:16,display:"flex",alignItems:"center",gap:8,fontSize:11,color:"var(--amber)"}}>
-                  <span className="sp" style={{borderTopColor:"var(--amber)"}}/>Waiting for holder to approve…
+              {timer > 0 && <div className="mut">Expires in {Math.floor(timer / 60)}:{String(timer % 60).padStart(2, "0")}</div>}
+              {phase === "waiting" && (
+                <div style={{ marginTop: 16, display: "flex", alignItems: "center", gap: 8, fontSize: 11, color: "var(--amber)" }}>
+                  <span className="sp" style={{ borderTopColor: "var(--amber)" }} />Waiting for holder to approve…
                 </div>
               )}
-              <div style={{marginTop:16,fontSize:10,color:"var(--t2)",background:"var(--bg3)",border:"1px solid var(--line)",borderRadius:5,padding:"8px 10px",fontFamily:"var(--mono)",wordBreak:"break-all",maxWidth:"100%"}}>
-                {challenge.nonce?.slice(0,32)}…
+              <div style={{ marginTop: 16, fontSize: 10, color: "var(--t2)", background: "var(--bg3)", border: "1px solid var(--line)", borderRadius: 5, padding: "8px 10px", fontFamily: "var(--mono)", wordBreak: "break-all", maxWidth: "100%" }}>
+                {challenge.nonce?.slice(0, 32)}…
               </div>
-              <button className="btn btn-g btn-sm" style={{marginTop:8}} onClick={()=>{try{navigator.clipboard.writeText(challenge.nonce);}catch{}toast.add("Nonce copied for Holder → ZKP field");}}>
+              <button className="btn btn-g btn-sm" style={{ marginTop: 8 }} onClick={() => { try { navigator.clipboard.writeText(challenge.nonce); } catch { } toast.add("Nonce copied for Holder → ZKP field"); }}>
                 Copy Nonce (for manual ZKP)
               </button>
             </div>
 
             {/* Right: pipeline */}
             <div className="portal-card">
-              <div style={{fontSize:11,letterSpacing:".1em",textTransform:"uppercase",color:"var(--t2)",marginBottom:16}}>Verification Pipeline</div>
+              <div style={{ fontSize: 11, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--t2)", marginBottom: 16 }}>Verification Pipeline</div>
               <div className="pipeline">
-                {PIPELINE_STEPS.map(step=>{
-                  const st=pipeState[step.key]||"wait";
+                {PIPELINE_STEPS.map(step => {
+                  const st = pipeState[step.key] || "wait";
                   return (
                     <div key={step.key} className="pipe-step">
                       <div className={`pipe-dot ${st}`}>
-                        {st==="done"?"✓":st==="fail"?"✗":st==="active"?"●":"○"}
+                        {st === "done" ? "✓" : st === "fail" ? "✗" : st === "active" ? "●" : "○"}
                       </div>
                       <div className="pipe-info">
                         <div className="pipe-label">{step.label}</div>
                         <div className={`pipe-detail ${st}`}>
-                          {st==="active"?step.detail+" …":st==="done"?"Complete":st==="fail"?"Failed":step.detail}
+                          {st === "active" ? step.detail + " …" : st === "done" ? "Complete" : st === "fail" ? "Failed" : step.detail}
                         </div>
                       </div>
                     </div>
                   );
                 })}
               </div>
-              <div style={{marginTop:12,fontSize:10,color:"var(--t2)",borderTop:"1px solid var(--line)",paddingTop:10}}>
-                The holder needs to:<br/>
-                1. Go to <strong style={{color:"var(--teal)"}}>Holder Wallet</strong> tab<br/>
-                2. Click <strong style={{color:"var(--amber)"}}>Approve &amp; Present</strong> on the incoming request
+              <div style={{ marginTop: 12, fontSize: 10, color: "var(--t2)", borderTop: "1px solid var(--line)", paddingTop: 10 }}>
+                The holder needs to:<br />
+                1. Go to <strong style={{ color: "var(--teal)" }}>Holder Wallet</strong> tab<br />
+                2. Click <strong style={{ color: "var(--amber)" }}>Approve &amp; Present</strong> on the incoming request
               </div>
             </div>
           </div>
         )}
 
         {/* ── SUCCESS ── */}
-        {phase==="success" && result && (
-          <div className="portal-card portal-success" style={{maxWidth:500}}>
+        {phase === "success" && result && (
+          <div className="portal-card portal-success" style={{ maxWidth: 500 }}>
             <div className="success-icon">✓</div>
-            <h1 style={{color:"var(--teal)"}}>Identity Verified</h1>
+            <h1 style={{ color: "var(--teal)" }}>Identity Verified</h1>
             <p>Welcome! Your credentials have been cryptographically verified.</p>
 
-            {result.presentation?.requested_proof?.revealed_attrs && Object.keys(result.presentation.requested_proof.revealed_attrs).length>0 && (
+            {result.presentation?.requested_proof?.revealed_attrs && Object.keys(result.presentation.requested_proof.revealed_attrs).length > 0 && (
               <div className="success-attrs">
                 <div className="mut mb8">Verified attributes:</div>
-                {Object.entries(result.presentation.requested_proof.revealed_attrs).map(([k,v])=>(
+                {Object.entries(result.presentation.requested_proof.revealed_attrs).map(([k, v]) => (
                   <div key={k} className="success-attr-row">
                     <span>{k}</span>
-                    <span>{v.raw||JSON.stringify(v)}</span>
+                    <span>{v.raw || JSON.stringify(v)}</span>
                   </div>
                 ))}
               </div>
@@ -880,24 +888,24 @@ function RPTab({gw, toast}) {
 
             {result.threshold_token && (
               <div className="token-pill">
-                🔐 {result.threshold_token.claim?.signature_count||"k"}-of-n threshold token • verified
+                🔐 {result.threshold_token.claim?.signature_count || "k"}-of-n threshold token • verified
               </div>
             )}
 
-            <div style={{marginTop:24,display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-              <button className="btn btn-p" style={{width:"100%",padding:"12px"}} onClick={()=>toast.add("Redirecting to main portal… (demo)")}>
+            <div style={{ marginTop: 24, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <button className="btn btn-p" style={{ width: "100%", padding: "12px" }} onClick={() => toast.add("Redirecting to main portal… (demo)")}>
                 Enter Portal →
               </button>
-              <button className="btn btn-g btn-sm" style={{width:"100%",padding:"12px"}} onClick={reset}>
+              <button className="btn btn-g btn-sm" style={{ width: "100%", padding: "12px" }} onClick={reset}>
                 New Verification
               </button>
             </div>
 
             {result.threshold_token && (
-              <div style={{marginTop:16}}>
+              <div style={{ marginTop: 16 }}>
                 <details>
-                  <summary style={{fontSize:10,color:"var(--t2)",cursor:"pointer"}}>View threshold token</summary>
-                  <div className="jbox" style={{marginTop:8,maxHeight:80,fontSize:8}}>{result.threshold_token.token}</div>
+                  <summary style={{ fontSize: 10, color: "var(--t2)", cursor: "pointer" }}>View threshold token</summary>
+                  <div className="jbox" style={{ marginTop: 8, maxHeight: 80, fontSize: 8 }}>{result.threshold_token.token}</div>
                 </details>
               </div>
             )}
@@ -905,12 +913,12 @@ function RPTab({gw, toast}) {
         )}
 
         {/* ── FAIL ── */}
-        {phase==="fail" && (
-          <div className="portal-card" style={{maxWidth:400}}>
-            <div style={{fontSize:40,marginBottom:16}}>✗</div>
-            <h1 style={{color:"var(--red)"}}>Verification Failed</h1>
+        {phase === "fail" && (
+          <div className="portal-card" style={{ maxWidth: 400 }}>
+            <div style={{ fontSize: 40, marginBottom: 16 }}>✗</div>
+            <h1 style={{ color: "var(--red)" }}>Verification Failed</h1>
             <p>Your credentials could not be verified. This may be because the credential has been revoked or the proof is invalid.</p>
-            <button className="btn btn-g" style={{width:"100%",marginTop:20}} onClick={reset}>Try Again</button>
+            <button className="btn btn-g" style={{ width: "100%", marginTop: 20 }} onClick={reset}>Try Again</button>
           </div>
         )}
       </div>
@@ -921,92 +929,92 @@ function RPTab({gw, toast}) {
 // ════════════════════════════════════════════════════════════════════════════
 // DB INSPECTOR
 // ════════════════════════════════════════════════════════════════════════════
-function DBTab({gw, toast, services, events}) {
-  const [sec,setSec]=useState("acc");
-  const [data,setData]=useState({});
-  const [busy,setBusy]=useState(false);
-  const SECS=[{id:"acc",l:"Accumulator"},{id:"audit",l:"Audit Log"},{id:"fraud",l:"Fraud Alerts"},{id:"rekor",l:"Transparency Log"},{id:"ledger",l:"VDR Ledger"},{id:"events",l:"Live Events"}];
-  const loadSec=async s=>{
+function DBTab({ gw, toast, services, events }) {
+  const [sec, setSec] = useState("acc");
+  const [data, setData] = useState({});
+  const [busy, setBusy] = useState(false);
+  const SECS = [{ id: "acc", l: "Accumulator" }, { id: "audit", l: "Audit Log" }, { id: "fraud", l: "Fraud Alerts" }, { id: "rekor", l: "Transparency Log" }, { id: "ledger", l: "VDR Ledger" }, { id: "events", l: "Live Events" }];
+  const loadSec = async s => {
     setBusy(true);
     try {
-      if(s==="acc"){const d=await fetch(`${GW}/accumulator/state`,{headers:{"x-api-key":"dev-key-1"}}).then(r=>r.json());setData(p=>({...p,acc:d}));}
-      else if(s==="audit"){const d=await fetch(`${GW}/accumulator/log`,{headers:{"x-api-key":"dev-key-1"}}).then(r=>r.json());setData(p=>({...p,audit:(d.log||[]).slice().reverse().slice(0,60)}));}
-      else if(s==="fraud"){const d=await fetch(`${GW}/accumulator/alerts`,{headers:{"x-api-key":"dev-key-1"}}).then(r=>r.json());setData(p=>({...p,fraud:d.alerts||[]}));}
-      else if(s==="rekor"){const d=await fetch(`${GW}/transparency/log?limit=15`).then(r=>r.json());setData(p=>({...p,rekor:d}));}
-      else if(s==="ledger"){const d=await fetch(`${GW}/ledger/transactions`).then(r=>r.json());setData(p=>({...p,ledger:d}));}
-    }catch(e){toast.add(e.message,"err");}
+      if (s === "acc") { const d = await fetch(`${GW}/accumulator/state`, { headers: { "x-api-key": "dev-key-1" } }).then(r => r.json()); setData(p => ({ ...p, acc: d })); }
+      else if (s === "audit") { const d = await fetch(`${GW}/accumulator/log`, { headers: { "x-api-key": "dev-key-1" } }).then(r => r.json()); setData(p => ({ ...p, audit: (d.log || []).slice().reverse().slice(0, 60) })); }
+      else if (s === "fraud") { const d = await fetch(`${GW}/accumulator/alerts`, { headers: { "x-api-key": "dev-key-1" } }).then(r => r.json()); setData(p => ({ ...p, fraud: d.alerts || [] })); }
+      else if (s === "rekor") { const d = await fetch(`${GW}/transparency/log?limit=15`).then(r => r.json()); setData(p => ({ ...p, rekor: d })); }
+      else if (s === "ledger") { const d = await fetch(`${GW}/ledger/transactions`).then(r => r.json()); setData(p => ({ ...p, ledger: d })); }
+    } catch (e) { toast.add(e.message, "err"); }
     setBusy(false);
   };
-  useEffect(()=>{loadSec(sec);},[sec]);
-  useEffect(()=>gw.on("accumulator_update",e=>{if(sec==="acc")setData(p=>({...p,acc:e.payload}));}),[sec]);
-  useEffect(()=>gw.on("snapshot_accumulator",e=>setData(p=>({...p,acc:e.payload}))),[]);
-  const upCount=Object.values(services).filter(s=>s?.up).length;
+  useEffect(() => { loadSec(sec); }, [sec]);
+  useEffect(() => gw.on("accumulator_update", e => { if (sec === "acc") setData(p => ({ ...p, acc: e.payload })); }), [sec]);
+  useEffect(() => gw.on("snapshot_accumulator", e => setData(p => ({ ...p, acc: e.payload }))), []);
+  const upCount = Object.values(services).filter(s => s?.up).length;
   return (
     <div className="lay">
       <div className="sb">
-        <div style={{padding:"14px 12px 10px",borderBottom:"1px solid var(--line)",marginBottom:8}}>
-          <div className="pt" style={{fontSize:13}}>DB Inspector</div><div className="mut">{upCount}/{Object.keys(services).length} services live</div>
+        <div style={{ padding: "14px 12px 10px", borderBottom: "1px solid var(--line)", marginBottom: 8 }}>
+          <div className="pt" style={{ fontSize: 13 }}>DB Inspector</div><div className="mut">{upCount}/{Object.keys(services).length} services live</div>
         </div>
-        <div style={{padding:"0 8px 10px",borderBottom:"1px solid var(--line)",marginBottom:8}}>
-          {SECS.map(s=><button key={s.id} onClick={()=>setSec(s.id)} style={{display:"block",width:"100%",textAlign:"left",padding:"9px 10px",fontSize:10,letterSpacing:".09em",textTransform:"uppercase",color:sec===s.id?"var(--teal)":"var(--t2)",background:sec===s.id?"rgba(10,240,192,.07)":"none",border:"none",cursor:"pointer",fontFamily:"var(--sans)",fontWeight:700,borderRadius:4}}>
-            {s.l}{s.id==="fraud"&&(data.fraud?.length||0)>0&&<span className="badge br" style={{marginLeft:7,fontSize:8}}>{data.fraud.length}</span>}
+        <div style={{ padding: "0 8px 10px", borderBottom: "1px solid var(--line)", marginBottom: 8 }}>
+          {SECS.map(s => <button key={s.id} onClick={() => setSec(s.id)} style={{ display: "block", width: "100%", textAlign: "left", padding: "9px 10px", fontSize: 10, letterSpacing: ".09em", textTransform: "uppercase", color: sec === s.id ? "var(--teal)" : "var(--t2)", background: sec === s.id ? "rgba(10,240,192,.07)" : "none", border: "none", cursor: "pointer", fontFamily: "var(--sans)", fontWeight: 700, borderRadius: 4 }}>
+            {s.l}{s.id === "fraud" && (data.fraud?.length || 0) > 0 && <span className="badge br" style={{ marginLeft: 7, fontSize: 8 }}>{data.fraud.length}</span>}
           </button>)}
         </div>
-        <Svcs services={services}/>
-        <div style={{padding:"6px 12px"}}>
-          <button className="btn btn-g btn-sm" style={{width:"100%"}} onClick={()=>loadSec(sec)} disabled={busy}>{busy?<Sp/>:"↻ Refresh"}</button>
+        <Svcs services={services} />
+        <div style={{ padding: "6px 12px" }}>
+          <button className="btn btn-g btn-sm" style={{ width: "100%" }} onClick={() => loadSec(sec)} disabled={busy}>{busy ? <Sp /> : "↻ Refresh"}</button>
         </div>
       </div>
       <div className="main">
-        {sec==="acc"&&data.acc&&<>
+        {sec === "acc" && data.acc && <>
           <div className="pt">Accumulator State</div><div className="ps">A = g^(p₁·p₂·…·pₖ) mod n</div>
           <div className="col3 mb16">
-            {[["Epoch",data.acc.epoch],["Members",data.acc.member_count],["Status","ACTIVE"]].map(([l,v])=>(
-              <div key={l} className="card" style={{textAlign:"center",padding:16}}><div style={{fontSize:28,fontWeight:700,color:"var(--teal)"}}>{v}</div><div className="mut">{l}</div></div>
+            {[["Epoch", data.acc.epoch], ["Members", data.acc.member_count], ["Status", "ACTIVE"]].map(([l, v]) => (
+              <div key={l} className="card" style={{ textAlign: "center", padding: 16 }}><div style={{ fontSize: 28, fontWeight: 700, color: "var(--teal)" }}>{v}</div><div className="mut">{l}</div></div>
             ))}
           </div>
-          <div className="card"><div className="ch"><span className="ct">Root A</span></div><div className="cb"><div className="jbox" style={{maxHeight:70}}>{data.acc.accumulator}</div></div></div>
-          {data.acc.log_tail?.length>0&&<div className="card"><div className="ch"><span className="ct">Recent Ops</span></div><div className="cb" style={{padding:0}}><table className="tbl"><thead><tr><th>Epoch</th><th>Op</th><th>Time</th></tr></thead><tbody>{data.acc.log_tail.map((e,i)=><tr key={i}><td className="mono">{e.epoch}</td><td style={{color:e.operation==="ADD"?"var(--teal)":"var(--red)"}}>{e.operation}</td><td style={{color:"var(--t2)"}}>{ts(e.timestamp)}</td></tr>)}</tbody></table></div></div>}
+          <div className="card"><div className="ch"><span className="ct">Root A</span></div><div className="cb"><div className="jbox" style={{ maxHeight: 70 }}>{data.acc.accumulator}</div></div></div>
+          {data.acc.log_tail?.length > 0 && <div className="card"><div className="ch"><span className="ct">Recent Ops</span></div><div className="cb" style={{ padding: 0 }}><table className="tbl"><thead><tr><th>Epoch</th><th>Op</th><th>Time</th></tr></thead><tbody>{data.acc.log_tail.map((e, i) => <tr key={i}><td className="mono">{e.epoch}</td><td style={{ color: e.operation === "ADD" ? "var(--teal)" : "var(--red)" }}>{e.operation}</td><td style={{ color: "var(--t2)" }}>{ts(e.timestamp)}</td></tr>)}</tbody></table></div></div>}
         </>}
-        {sec==="audit"&&<>
+        {sec === "audit" && <>
           <div className="pt">Audit Log</div><div className="ps">Append-only — every ADD and REVOKE recorded</div>
-          <div className="card"><div className="ch"><span className="ct">Operations ({(data.audit||[]).length})</span><span className="badge bg">APPEND-ONLY</span></div><div className="cb" style={{padding:0}}>
+          <div className="card"><div className="ch"><span className="ct">Operations ({(data.audit || []).length})</span><span className="badge bg">APPEND-ONLY</span></div><div className="cb" style={{ padding: 0 }}>
             <table className="tbl"><thead><tr><th>Epoch</th><th>Op</th><th>Element</th><th>Time</th></tr></thead><tbody>
-              {(data.audit||[]).length===0&&<tr><td colSpan={4} style={{textAlign:"center",color:"var(--t2)",padding:16}}>No entries</td></tr>}
-              {(data.audit||[]).map((e,i)=><tr key={i}><td className="mono">{e.epoch}</td><td style={{color:e.operation==="ADD"?"var(--teal)":"var(--red)"}}>{e.operation}</td><td className="mono" style={{fontSize:9}}>{e.element_prefix}</td><td style={{fontSize:9,color:"var(--t2)"}}>{ts(e.timestamp)}</td></tr>)}
+              {(data.audit || []).length === 0 && <tr><td colSpan={4} style={{ textAlign: "center", color: "var(--t2)", padding: 16 }}>No entries</td></tr>}
+              {(data.audit || []).map((e, i) => <tr key={i}><td className="mono">{e.epoch}</td><td style={{ color: e.operation === "ADD" ? "var(--teal)" : "var(--red)" }}>{e.operation}</td><td className="mono" style={{ fontSize: 9 }}>{e.element_prefix}</td><td style={{ fontSize: 9, color: "var(--t2)" }}>{ts(e.timestamp)}</td></tr>)}
             </tbody></table>
           </div></div>
         </>}
-        {sec==="fraud"&&<>
+        {sec === "fraud" && <>
           <div className="pt">Fraud Alerts</div><div className="ps">Rapid revocation · replay · double presentation</div>
-          {(data.fraud||[]).length===0?<div style={{textAlign:"center",padding:60,opacity:.4}}><div style={{fontSize:40}}>✓</div><div style={{marginTop:8}}>No alerts</div></div>:
-          (data.fraud||[]).map((a,i)=><div key={i} className="card mb8" style={{borderColor:a.severity==="HIGH"||a.severity==="CRITICAL"?"rgba(255,69,96,.3)":"rgba(255,184,48,.3)"}}><div className="cb"><div className="flex ic gap8 mb8"><span className={`badge ${a.severity==="HIGH"||a.severity==="CRITICAL"?"br":"ba"}`}>{a.severity}</span><span style={{fontWeight:700}}>{a.event_type}</span><span className="mut">{ts(a.timestamp)}</span></div><div style={{fontSize:11,color:"var(--t1)"}}>{a.description}</div></div></div>)}
+          {(data.fraud || []).length === 0 ? <div style={{ textAlign: "center", padding: 60, opacity: .4 }}><div style={{ fontSize: 40 }}>✓</div><div style={{ marginTop: 8 }}>No alerts</div></div> :
+            (data.fraud || []).map((a, i) => <div key={i} className="card mb8" style={{ borderColor: a.severity === "HIGH" || a.severity === "CRITICAL" ? "rgba(255,69,96,.3)" : "rgba(255,184,48,.3)" }}><div className="cb"><div className="flex ic gap8 mb8"><span className={`badge ${a.severity === "HIGH" || a.severity === "CRITICAL" ? "br" : "ba"}`}>{a.severity}</span><span style={{ fontWeight: 700 }}>{a.event_type}</span><span className="mut">{ts(a.timestamp)}</span></div><div style={{ fontSize: 11, color: "var(--t1)" }}>{a.description}</div></div></div>)}
         </>}
-        {sec==="rekor"&&<>
+        {sec === "rekor" && <>
           <div className="pt">Transparency Log</div><div className="ps">Merkle-tree — every verification hashed</div>
-          {data.rekor?<>
+          {data.rekor ? <>
             <div className="col2 mb16">
-              {[["Tree Size",data.rekor.tree_size||0],["Status","ACTIVE"]].map(([l,v])=><div key={l} className="card" style={{textAlign:"center",padding:16}}><div style={{fontSize:28,fontWeight:700,color:"var(--blue)"}}>{v}</div><div className="mut">{l}</div></div>)}
+              {[["Tree Size", data.rekor.tree_size || 0], ["Status", "ACTIVE"]].map(([l, v]) => <div key={l} className="card" style={{ textAlign: "center", padding: 16 }}><div style={{ fontSize: 28, fontWeight: 700, color: "var(--blue)" }}>{v}</div><div className="mut">{l}</div></div>)}
             </div>
-            <div className="card"><div className="ch"><span className="ct">Entries</span></div><div className="cb" style={{padding:0}}><table className="tbl"><thead><tr><th>Index</th><th>Data</th></tr></thead><tbody>
-              {(data.rekor.entries||[]).length===0&&<tr><td colSpan={2} style={{textAlign:"center",color:"var(--t2)",padding:16}}>No entries yet</td></tr>}
-              {(data.rekor.entries||[]).map((e,i)=><tr key={i}><td className="mono">{e.index}</td><td style={{fontSize:9}} className="trunc">{JSON.stringify(e.data).slice(0,100)}</td></tr>)}
+            <div className="card"><div className="ch"><span className="ct">Entries</span></div><div className="cb" style={{ padding: 0 }}><table className="tbl"><thead><tr><th>Index</th><th>Data</th></tr></thead><tbody>
+              {(data.rekor.entries || []).length === 0 && <tr><td colSpan={2} style={{ textAlign: "center", color: "var(--t2)", padding: 16 }}>No entries yet</td></tr>}
+              {(data.rekor.entries || []).map((e, i) => <tr key={i}><td className="mono">{e.index}</td><td style={{ fontSize: 9 }} className="trunc">{JSON.stringify(e.data).slice(0, 100)}</td></tr>)}
             </tbody></table></div></div>
-          </>:<div className="mut">Loading…</div>}
+          </> : <div className="mut">Loading…</div>}
         </>}
-        {sec==="ledger"&&<>
+        {sec === "ledger" && <>
           <div className="pt">VDR Ledger (Hyperledger Indy)</div><div className="ps">4-node RBFT — DIDs, schemas, cred defs</div>
-          <div className="card"><div className="cb" style={{padding:0}}><table className="tbl"><thead><tr><th>Seq#</th><th>Type</th><th>From DID</th><th>Time</th></tr></thead><tbody>
-            {!(data.ledger?.data?.length)&&<tr><td colSpan={4} style={{textAlign:"center",color:"var(--t2)",padding:16}}>No transactions or ledger unreachable</td></tr>}
-            {(data.ledger?.data||[]).map((tx,i)=><tr key={i}><td className="mono">{tx.seqNo||i}</td><td>{tx.txn?.type||tx.type||"—"}</td><td className="mono trunc" style={{fontSize:9,maxWidth:140}}>{tx.txn?.metadata?.from||"—"}</td><td style={{fontSize:9,color:"var(--t2)"}}>{tx.txnMetadata?.txnTime?new Date(tx.txnMetadata.txnTime*1000).toLocaleString():"—"}</td></tr>)}
+          <div className="card"><div className="cb" style={{ padding: 0 }}><table className="tbl"><thead><tr><th>Seq#</th><th>Type</th><th>From DID</th><th>Time</th></tr></thead><tbody>
+            {!(data.ledger?.data?.length) && <tr><td colSpan={4} style={{ textAlign: "center", color: "var(--t2)", padding: 16 }}>No transactions or ledger unreachable</td></tr>}
+            {(data.ledger?.data || []).map((tx, i) => <tr key={i}><td className="mono">{tx.seqNo || i}</td><td>{tx.txn?.type || tx.type || "—"}</td><td className="mono trunc" style={{ fontSize: 9, maxWidth: 140 }}>{tx.txn?.metadata?.from || "—"}</td><td style={{ fontSize: 9, color: "var(--t2)" }}>{tx.txnMetadata?.txnTime ? new Date(tx.txnMetadata.txnTime * 1000).toLocaleString() : "—"}</td></tr>)}
           </tbody></table></div></div>
         </>}
-        {sec==="events"&&<>
+        {sec === "events" && <>
           <div className="pt">Live Event Stream</div><div className="ps">Real-time WebSocket — nothing simulated</div>
-          <div className="card"><div className="ch"><span className="ct">Events ({events.length})</span><span className="badge bg" style={{animation:"pulse 2s infinite"}}>LIVE</span></div><div className="cb">
+          <div className="card"><div className="ch"><span className="ct">Events ({events.length})</span><span className="badge bg" style={{ animation: "pulse 2s infinite" }}>LIVE</span></div><div className="cb">
             <div className="evlist">
-              {events.length===0&&<div className="mut" style={{padding:"10px 0"}}>Waiting…</div>}
-              {events.map((e,i)=><div key={i} className={`ev ${evClass(e.type)}`}><span className="ev-t">{ts(e.timestamp)}</span><span className="ev-n">{e.type}</span><span className="ev-p">{JSON.stringify(e.payload).slice(0,90)}</span></div>)}
+              {events.length === 0 && <div className="mut" style={{ padding: "10px 0" }}>Waiting…</div>}
+              {events.map((e, i) => <div key={i} className={`ev ${evClass(e.type)}`}><span className="ev-t">{ts(e.timestamp)}</span><span className="ev-n">{e.type}</span><span className="ev-p">{JSON.stringify(e.payload).slice(0, 90)}</span></div>)}
             </div>
           </div></div>
         </>}
@@ -1021,26 +1029,26 @@ function DBTab({gw, toast, services, events}) {
 export default function App() {
   const [tab, setTab] = useState("rp");   // start on RP to demo the portal first
   const toast = useToast();
-  const gw    = useGateway();
-  const TABS  = [{id:"holder",l:"Holder Wallet"},{id:"issuer",l:"Issuer"},{id:"rp",l:"SIDAK Portal"},{id:"db",l:"DB Inspector"}];
+  const gw = useGateway();
+  const TABS = [{ id: "holder", l: "Holder Wallet" }, { id: "issuer", l: "Issuer" }, { id: "rp", l: "SIDAK Portal" }, { id: "db", l: "DB Inspector" }];
   return (
     <>
       <style>{S}</style>
       <nav className="nav">
         <div className="nav-logo"><span>SSI</span><span>/DID</span></div>
-        {TABS.map(t=><button key={t.id} className={`tab ${tab===t.id?"on":""}`} onClick={()=>setTab(t.id)}>{t.l}</button>)}
+        {TABS.map(t => <button key={t.id} className={`tab ${tab === t.id ? "on" : ""}`} onClick={() => setTab(t.id)}>{t.l}</button>)}
         <div className="ws-pill">
-          {gw.live?<span className="live-dot"/>:<span className="dead-dot"/>}
-          <span style={{fontSize:10,color:gw.live?"var(--teal)":"var(--t2)"}}>{gw.live?"LIVE":"RECONNECTING"}</span>
-          <span style={{color:"var(--t2)",fontSize:10,marginLeft:12}}>ITS 2026</span>
+          {gw.live ? <span className="live-dot" /> : <span className="dead-dot" />}
+          <span style={{ fontSize: 10, color: gw.live ? "var(--teal)" : "var(--t2)" }}>{gw.live ? "LIVE" : "RECONNECTING"}</span>
+          <span style={{ color: "var(--t2)", fontSize: 10, marginLeft: 12 }}>ITS 2026</span>
         </div>
       </nav>
-      {tab==="holder"&&<Holder gw={gw} toast={toast}/>}
-      {tab==="issuer"&&<IssuerTab gw={gw} toast={toast}/>}
-      {tab==="rp"    &&<RPTab gw={gw} toast={toast}/>}
-      {tab==="db"    &&<DBTab gw={gw} toast={toast} services={gw.services} events={gw.events}/>}
+      {tab === "holder" && <Holder gw={gw} toast={toast} />}
+      {tab === "issuer" && <IssuerTab gw={gw} toast={toast} />}
+      {tab === "rp" && <RPTab gw={gw} toast={toast} />}
+      {tab === "db" && <DBTab gw={gw} toast={toast} services={gw.services} events={gw.events} />}
       <div className="toasts">
-        {toast.toasts.map(t=><div key={t.id} className={`toast ${t.type}`}>{t.msg}</div>)}
+        {toast.toasts.map(t => <div key={t.id} className={`toast ${t.type}`}>{t.msg}</div>)}
       </div>
     </>
   );

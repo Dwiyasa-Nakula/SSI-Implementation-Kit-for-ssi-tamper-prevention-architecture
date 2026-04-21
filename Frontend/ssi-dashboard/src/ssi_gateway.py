@@ -59,8 +59,8 @@ REKOR_URL   = os.getenv("REKOR_URL",   "http://localhost:3100")
 VON_URL     = os.getenv("VON_URL",     "http://localhost:8000")
 VERIFIER_ADMIN = os.getenv("VERIFIER_ADMIN", "http://localhost:8021")
 
-VG_API_KEY  = os.getenv("VG_API_KEY",  "/zWgZdpBePIBiBbxVftRw6HjIyMFFb/u1tkpYqzxUiY=")
-ACC_API_KEY = os.getenv("ACC_API_KEY", "/zWgZdpBePIBiBbxVftRw6HjIyMFFb/u1tkpYqzxUiY=")
+VG_API_KEY  = os.getenv("VG_API_KEY",  "api-key")
+ACC_API_KEY = os.getenv("ACC_API_KEY", "api-key")
 
 HEADERS_VG  = {"x-api-key": VG_API_KEY,  "Content-Type": "application/json"}
 HEADERS_ACC = {"x-api-key": ACC_API_KEY, "Content-Type": "application/json"}
@@ -350,6 +350,37 @@ async def get_issuer_connections():
     try:
         r = await http.get(f"{ISSUER_URL}/connections", timeout=5.0)
         return r.json()
+    except Exception as e:
+        raise HTTPException(502, str(e))
+
+@app.post("/issuer/provision-did")
+async def provision_issuer_did():
+    """Register DID on local ledger if not present."""
+    try:
+        # Check if public DID exists
+        r = await http.get(f"{ISSUER_URL}/wallet/did/public", timeout=5.0)
+        res = r.json()
+        if res.get("result"):
+            return {"status": "ok", "did": res["result"]["did"], "message": "Already provisioned"}
+        
+        # Create DID
+        c = await http.post(f"{ISSUER_URL}/wallet/did/create", timeout=5.0)
+        c_res = c.json().get("result", {})
+        did = c_res.get("did")
+        verkey = c_res.get("verkey")
+        if not did:
+            raise HTTPException(500, "Failed to create DID")
+            
+        # Register on VON
+        reg_data = {"did": did, "seed": "issuer_seed_00000000000000000000", "verkey": verkey, "role": "TRUST_ANCHOR"}
+        await http.post(f"{VON_URL}/register", json=reg_data, timeout=10.0)
+        
+        # Set public
+        pub = await http.post(f"{ISSUER_URL}/wallet/did/public?did={did}", timeout=5.0)
+        if pub.status_code >= 400:
+            raise HTTPException(pub.status_code, pub.text)
+            
+        return {"status": "ok", "did": did, "message": "Provisioned successfully"}
     except Exception as e:
         raise HTTPException(502, str(e))
 

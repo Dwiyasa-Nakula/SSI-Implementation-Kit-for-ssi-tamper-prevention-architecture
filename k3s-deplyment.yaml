@@ -6,9 +6,6 @@
 #   - Ingress: Uses Traefik (k3s built-in) instead of NGINX Ingress Controller
 #   - Storage: Explicitly uses k3s built-in 'local-path' StorageClass
 #   - Replicas: Same as k8s-deployment.yaml (adjust if resource-constrained)
-#   - NetworkPolicy: Requires a CNI plugin with policy support
-#     (install with: curl -sfL https://docs.projectcalico.org/manifests/calico.yaml | kubectl apply -f -)
-#     Or start k3s with: --flannel-backend=none and install Calico manually.
 # ─────────────────────────────────────────────────────────────────────────────
 apiVersion: v1
 kind: List
@@ -22,135 +19,6 @@ items:
   # --- SECRETS ---
   # IMPORTANT: PLEASE CHANGE THE KEYS/GENERATE NEW ONES BEFORE APPLYING
   # See k8s-secrets.template.yaml 
-
-  # Allow DNS and specific egress
-  - apiVersion: networking.k8s.io/v1
-    kind: NetworkPolicy
-    metadata:
-      name: base-egress-policy
-      namespace: ssi-network
-    spec:
-      podSelector: {}
-      policyTypes: [Egress]
-      egress:
-        - to: # DNS
-            - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
-          ports:
-            - protocol: UDP
-              port: 53
-            - protocol: TCP
-              port: 53
-        - to: # External Ledger/Web
-            - ipBlock: { cidr: 0.0.0.0/0 }
-          ports:
-            - protocol: TCP
-              port: 443
-            - protocol: TCP
-              port: 9000
-        - to: # Internal DIDComm + VON (same namespace)
-            - podSelector: {}
-          ports:
-            - protocol: TCP
-              port: 8000
-            - protocol: TCP
-              port: 8020
-            - protocol: TCP
-              port: 8030
-            - protocol: TCP
-              port: 3306 # MySQL
-            - protocol: TCP
-              port: 5432 # Postgres
-            - protocol: TCP
-              port: 6379 # Redis
-            - protocol: TCP
-              port: 8091 # Trillian RPC
-            - protocol: TCP
-              port: 3000 # Rekor/Gov API
-            - protocol: TCP
-              port: 8080 # Accumulator API
-            - protocol: TCP
-              port: 8001 # Issuer Admin API
-            - protocol: TCP
-              port: 4000 # VG API
-            - protocol: TCP
-              port: 9701
-            - protocol: TCP
-              port: 9702
-            - protocol: TCP
-              port: 9703
-            - protocol: TCP
-              port: 9704
-            - protocol: TCP
-              port: 9705
-            - protocol: TCP
-              port: 9706
-            - protocol: TCP
-              port: 9707
-            - protocol: TCP
-              port: 9708
-
-  # RESTRICTIVE POLICIES
-  - apiVersion: networking.k8s.io/v1
-    kind: NetworkPolicy
-    metadata:
-      name: allow-gov-to-issuer
-      namespace: ssi-network
-    spec:
-      podSelector: { matchLabels: { app: issuer-agent } }
-      ingress:
-        - from: [{ podSelector: { matchLabels: { app: governance-service } } }]
-          ports: [{ port: 8001 }]
-
-  - apiVersion: networking.k8s.io/v1
-    kind: NetworkPolicy
-    metadata:
-      name: allow-didcomm-issuer
-      namespace: ssi-network
-    spec:
-      podSelector: { matchLabels: { app: issuer-agent } }
-      ingress:
-        - from: 
-            - podSelector: { matchLabels: { app: holder-agent } }
-            - podSelector: { matchLabels: { app: verification-gateway } }
-          ports: [{ port: 8000 }]
-
-  - apiVersion: networking.k8s.io/v1
-    kind: NetworkPolicy
-    metadata:
-      name: allow-didcomm-holder
-      namespace: ssi-network
-    spec:
-      podSelector: { matchLabels: { app: holder-agent } }
-      ingress:
-        - from: 
-            - podSelector: { matchLabels: { app: issuer-agent } }
-            - podSelector: { matchLabels: { app: verification-gateway } }
-          ports: [{ port: 8030 }]
-
-  - apiVersion: networking.k8s.io/v1
-    kind: NetworkPolicy
-    metadata:
-      name: allow-gateway-to-rekor
-      namespace: ssi-network
-    spec:
-      podSelector: { matchLabels: { app: rekor-server } }
-      ingress:
-        - from: [{ podSelector: { matchLabels: { app: verification-gateway } } }]
-          ports: [{ port: 3000 }]
-
-  - apiVersion: networking.k8s.io/v1
-    kind: NetworkPolicy
-    metadata:
-      name: allow-redis-access
-      namespace: ssi-network
-    spec:
-      podSelector: { matchLabels: { app: redis-store } }
-      ingress:
-        - from: 
-            - podSelector: { matchLabels: { app: governance-service } }
-            - podSelector: { matchLabels: { app: verification-gateway } }
-            - podSelector: { matchLabels: { app: accumulator-service } }
-          ports: [{ port: 6379 }]
 
   # --- SHARED INFRASTRUCTURE (REDIS) ---
   - apiVersion: apps/v1
@@ -556,7 +424,7 @@ items:
       name: rekor-server
       namespace: ssi-network
     spec:
-      replicas: 2
+      replicas: 1
       selector:
         matchLabels:
           app: rekor-server
@@ -566,14 +434,52 @@ items:
             app: rekor-server
         spec:
           enableServiceLinks: false
+          # Shared volume between initContainers and main container
+          volumes:
+            - name: tree-id-vol
+              emptyDir: {}
+          initContainers:
+            # Step 1: Wait for Trillian
+            - name: wait-for-trillian
+              image: mirror.gcr.io/busybox:1.36.1
+              imagePullPolicy: IfNotPresent
+              command:
+                - sh
+                - -c
+                - "until nc -z trillian-log-server 8091; do echo waiting for trillian; sleep 2; done;"
+
+            # Step 2: Create tree, save ID to shared volume
+            - name: create-tree
+              image: ghcr.io/sigstore/rekor/createtree:v1.3.4
+              command:
+                - sh
+                - -c
+                - |
+                  TREE_ID=$(createtree \
+                    --admin_server=trillian-log-server:8091 \
+                    --tree_state=ACTIVE \
+                    --tree_type=LOG \
+                    --display_name=rekor 2>/dev/null)
+                  echo "Created tree ID: $TREE_ID"
+                  echo $TREE_ID > /tree-id/tlog_id
+              volumeMounts:
+                - name: tree-id-vol
+                  mountPath: /tree-id
+
           containers:
             - name: rekor-server
               image: gcr.io/projectsigstore/rekor-server:v1.3.0
-              command: ["rekor-server", "serve"]
-              args:
-                - "--trillian_log_server.address=trillian-log-server:8091"
-                - "--trillian_log_server.tlog_id=6863132224160156518"
-                - "--log_type=dev"
+              # Wrapper script reads the tree ID dynamically
+              command:
+                - sh
+                - -c
+                - |
+                  TLOG_ID=$(cat /tree-id/tlog_id)
+                  echo "Starting rekor with tlog_id=$TLOG_ID"
+                  exec rekor-server serve \
+                    --trillian_log_server.address=trillian-log-server:8091 \
+                    --trillian_log_server.tlog_id=$TLOG_ID \
+                    --log_type=dev
               ports:
                 - containerPort: 3000
               resources:
@@ -583,16 +489,9 @@ items:
                 limits:
                   cpu: "2"
                   memory: "2Gi"
-          initContainers:
-            - name: wait-for-trillian
-              image: mirror.gcr.io/busybox:1.36.1
-              imagePullPolicy: IfNotPresent
-              command:
-                [
-                  "sh",
-                  "-c",
-                  "until nc -z trillian-log-server 8091; do echo waiting for trillian; sleep 2; done;",
-                ]
+              volumeMounts:
+                - name: tree-id-vol
+                  mountPath: /tree-id
 
   - apiVersion: v1
     kind: Service
@@ -677,7 +576,7 @@ items:
                 - "--log-level"
                 - "debug"
                 - "--webhook-url"
-                - "http://host.docker.internal:8888/webhooks"
+                - "http://governance-service.ssi-network.svc.cluster.local:3000/webhooks"
               env:
                 - name: WALLET_KEY
                   valueFrom:
@@ -993,7 +892,7 @@ items:
                 - "--auto-verify-presentation"
                 - "--preserve-exchange-records"
                 - "--webhook-url"
-                - "http://host.docker.internal:8888/webhooks"
+                - "http://127.0.0.1:4000/webhooks"
                 - "--log-level"
                 - "debug"
               env:
@@ -1086,33 +985,6 @@ items:
   # ─────────────────────────────────────────────────────────────────────────
   # VON NETWORK — 4-Node Indy Ledger Cluster
   # ─────────────────────────────────────────────────────────────────────────
-
-  - apiVersion: networking.k8s.io/v1
-    kind: NetworkPolicy
-    metadata:
-      name: allow-von-network
-      namespace: ssi-network
-    spec:
-      podSelector:
-        matchLabels:
-          network: von
-      policyTypes: [Ingress]
-      ingress:
-        - from:
-            - podSelector: { matchLabels: { network: von } }
-            - podSelector: { matchLabels: { app: issuer-agent } }
-            - podSelector: { matchLabels: { app: holder-agent } }
-            - podSelector: { matchLabels: { app: verification-gateway } }
-          ports:
-            - { port: 8000 }
-            - { port: 9701 }
-            - { port: 9702 }
-            - { port: 9703 }
-            - { port: 9704 }
-            - { port: 9705 }
-            - { port: 9706 }
-            - { port: 9707 }
-            - { port: 9708 }
 
   - apiVersion: apps/v1
     kind: Deployment
@@ -1454,25 +1326,6 @@ items:
       ports:
         - port: 8080
           name: http
-
-  # Network policy: only VG and Governance can talk to accumulator
-  - apiVersion: networking.k8s.io/v1
-    kind: NetworkPolicy
-    metadata:
-      name: allow-accumulator-access
-      namespace: ssi-network
-    spec:
-      podSelector:
-        matchLabels:
-          app: accumulator-service
-      policyTypes: [Ingress]
-      ingress:
-        - from:
-            - podSelector: { matchLabels: { app: verification-gateway } }
-            - podSelector: { matchLabels: { app: governance-service } }
-            - podSelector: { matchLabels: { app: issuer-agent } }
-          ports:
-            - port: 8080
 
   # ─────────────────────────────────────────────────────────────────────────
   # INGRESS — add accumulator route (Traefik — k3s built-in)
