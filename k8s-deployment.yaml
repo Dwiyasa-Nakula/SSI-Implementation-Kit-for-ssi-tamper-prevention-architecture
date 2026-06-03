@@ -559,8 +559,9 @@ items:
               image: gcr.io/projectsigstore/rekor-server:v1.3.0
               command: ["rekor-server", "serve"]
               args:
-                - "--trillian_log_server.address=trillian-log-server:8091"
-                - "--trillian_log_server.tlog_id=6863132224160156518"
+                - "--trillian_log_server.address=trillian-log-server"
+                - "--trillian_log_server.port=8091"
+                - "--trillian_log_server.tlog_id=4041773800297164248"
                 - "--log_type=dev"
               ports:
                 - containerPort: 3000
@@ -644,7 +645,7 @@ items:
                 - "--wallet-type"
                 - "askar"
                 - "--wallet-name"
-                - "issuer_wallet"
+                - "issuer_wallet_v2"
                 - "--wallet-key"
                 - "$(WALLET_KEY)"
                 - "--wallet-storage-type"

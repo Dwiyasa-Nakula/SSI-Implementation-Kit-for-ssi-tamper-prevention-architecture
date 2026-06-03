@@ -71,22 +71,38 @@ const S = `
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
   --bg:#06090f;--bg1:#0b1017;--bg2:#101822;--bg3:#16212e;--bg4:#1d2d3f;
-  --teal:#0af0c0;--amber:#ffb830;--red:#ff4560;--blue:#3d8eff;--green:#22c55e;
-  --t0:#dff0ea;--t1:#7aada0;--t2:#3d6860;
-  --line:rgba(10,240,192,0.1);--line2:rgba(10,240,192,0.2);
+  --bg1-rgb:11,16,23;--bg2-rgb:16,24,34;
+  --teal:#0af0c0;--teal-rgb:10,240,192;--teal-hover:#00ffe0;
+  --amber:#ffb830;--amber-rgb:255,184,48;
+  --red:#ff4560;--red-rgb:255,69,96;
+  --blue:#3d8eff;--blue-rgb:61,142,255;
+  --green:#22c55e;
+  --t0:#ffffff;--t1:#cbd5e1;--t2:#94a3b8;
+  --line:rgba(var(--teal-rgb),0.15);--line2:rgba(var(--teal-rgb),0.3);
   --sans:'Space Grotesk',sans-serif;--mono:'Space Mono',monospace;
 }
-body{background:var(--bg);color:var(--t0);font-family:var(--sans);min-height:100vh;font-size:14px}
+:root[data-theme='light']{
+  --bg:#f4f4f5;--bg1:#ffffff;--bg2:#e4e4e7;--bg3:#d4d4d8;--bg4:#a1a1aa;
+  --bg1-rgb:255,255,255;--bg2-rgb:228,228,231;
+  --teal:#0f766e;--teal-rgb:15,118,110;--teal-hover:#115e59;
+  --amber:#b45309;--amber-rgb:180,83,9;
+  --red:#be123c;--red-rgb:190,18,60;
+  --blue:#1d4ed8;--blue-rgb:29,78,216;
+  --green:#15803d;
+  --t0:#09090b;--t1:#3f3f46;--t2:#52525b;
+  --line:rgba(0,0,0,0.12);--line2:rgba(0,0,0,0.22);
+}
+body{background:var(--bg);color:var(--t0);font-family:var(--sans);min-height:100vh;font-size:15px}
 body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
-  background-image:linear-gradient(rgba(10,240,192,.015) 1px,transparent 1px),linear-gradient(90deg,rgba(10,240,192,.015) 1px,transparent 1px);
+  background-image:linear-gradient(rgba(var(--teal-rgb),.015) 1px,transparent 1px),linear-gradient(90deg,rgba(var(--teal-rgb),.015) 1px,transparent 1px);
   background-size:40px 40px}
 /* nav */
-.nav{display:flex;align-items:center;border-bottom:1px solid var(--line2);background:rgba(11,16,23,.96);backdrop-filter:blur(8px);position:sticky;top:0;z-index:200;overflow-x:auto}
-.nav-logo{padding:0 18px;font-size:12px;font-weight:700;letter-spacing:.15em;color:var(--teal);border-right:1px solid var(--line2);height:48px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.nav{display:flex;align-items:center;border-bottom:1px solid var(--line2);background:rgba(var(--bg1-rgb),.96);backdrop-filter:blur(8px);position:sticky;top:0;z-index:200;overflow-x:auto}
+.nav-logo{padding:0 18px;font-size:13px;font-weight:700;letter-spacing:.15em;color:var(--teal);border-right:1px solid var(--line2);height:48px;display:flex;align-items:center;gap:8px;white-space:nowrap}
 .nav-logo span{color:var(--t2);font-weight:400}
-.tab{padding:0 16px;height:48px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;color:var(--t2);background:none;border:none;font-family:var(--sans);border-bottom:2px solid transparent;position:relative;top:1px;transition:all .15s;white-space:nowrap;font-weight:600}
+.tab{padding:0 16px;height:48px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;color:var(--t2);background:none;border:none;font-family:var(--sans);border-bottom:2px solid transparent;position:relative;top:1px;transition:all .15s;white-space:nowrap;font-weight:600}
 .tab:hover{color:var(--t1)}.tab.on{color:var(--teal);border-bottom-color:var(--teal)}
-.ws-pill{margin-left:auto;padding:0 16px;display:flex;align-items:center;gap:8px;font-size:10px;white-space:nowrap}
+.ws-pill{margin-left:auto;padding:0 16px;display:flex;align-items:center;gap:8px;font-size:11px;white-space:nowrap}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
 .live-dot{width:7px;height:7px;border-radius:50%;background:var(--teal);box-shadow:0 0 7px var(--teal);animation:pulse 2s infinite}
 .dead-dot{width:7px;height:7px;border-radius:50%;background:var(--t2)}
@@ -97,118 +113,118 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
 /* cards */
 .card{background:var(--bg2);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:12px}
 .ch{padding:10px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px}
-.ct{font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:var(--t1);font-weight:700;white-space:nowrap}
+.ct{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--t1);font-weight:700;white-space:nowrap}
 .cb{padding:14px}
 /* cred strip */
 .cred{background:var(--bg2);border:1px solid var(--line);border-radius:7px;padding:12px 14px;margin-bottom:8px;cursor:pointer;transition:all .15s;position:relative;overflow:hidden}
 .cred::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--teal);opacity:.6}
 .cred:hover{border-color:var(--line2);background:var(--bg3)}.cred.on{border-color:var(--teal);background:var(--bg3)}
-.offer-card{border-color:rgba(255,184,48,.35);background:rgba(255,184,48,.04)}
+.offer-card{border-color:rgba(var(--amber-rgb),.35);background:rgba(var(--amber-rgb),.04)}
 .offer-card::before{background:var(--amber)}
 /* badges */
-.badge{display:inline-block;padding:2px 8px;font-size:9px;letter-spacing:.1em;border-radius:3px;font-weight:700;text-transform:uppercase}
-.bg{background:rgba(10,240,192,.1);color:var(--teal);border:1px solid rgba(10,240,192,.25)}
-.br{background:rgba(255,69,96,.1);color:var(--red);border:1px solid rgba(255,69,96,.25)}
-.ba{background:rgba(255,184,48,.1);color:var(--amber);border:1px solid rgba(255,184,48,.25)}
-.bb{background:rgba(61,142,255,.1);color:var(--blue);border:1px solid rgba(61,142,255,.25)}
+.badge{display:inline-block;padding:2px 8px;font-size:10px;letter-spacing:.1em;border-radius:3px;font-weight:700;text-transform:uppercase}
+.bg{background:rgba(var(--teal-rgb),.1);color:var(--teal);border:1px solid rgba(var(--teal-rgb),.25)}
+.br{background:rgba(var(--red-rgb),.1);color:var(--red);border:1px solid rgba(var(--red-rgb),.25)}
+.ba{background:rgba(var(--amber-rgb),.1);color:var(--amber);border:1px solid rgba(var(--amber-rgb),.25)}
+.bb{background:rgba(var(--blue-rgb),.1);color:var(--blue);border:1px solid rgba(var(--blue-rgb),.25)}
 /* buttons */
-.btn{padding:8px 16px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-family:var(--sans);border-radius:5px;cursor:pointer;border:1px solid;transition:all .15s;font-weight:700;display:inline-flex;align-items:center;gap:6px}
-.btn-p{background:var(--teal);color:var(--bg);border-color:var(--teal)}.btn-p:hover{background:#00ffe0;box-shadow:0 0 18px rgba(10,240,192,.3)}.btn-p:disabled{opacity:.35;cursor:not-allowed}
+.btn{padding:8px 16px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-family:var(--sans);border-radius:5px;cursor:pointer;border:1px solid;transition:all .15s;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.btn-p{background:var(--teal);color:var(--bg);border-color:var(--teal)}.btn-p:hover{background:var(--teal-hover);box-shadow:0 0 18px rgba(var(--teal-rgb),.3)}.btn-p:disabled{opacity:.35;cursor:not-allowed}
 .btn-g{background:transparent;color:var(--t1);border-color:var(--line2)}.btn-g:hover{border-color:var(--teal);color:var(--teal)}.btn-g:disabled{opacity:.35;cursor:not-allowed}
-.btn-d{background:transparent;color:var(--red);border-color:rgba(255,69,96,.25)}.btn-d:hover{background:rgba(255,69,96,.08)}
-.btn-a{background:rgba(255,184,48,.15);color:var(--amber);border-color:var(--amber)}.btn-a:hover{background:rgba(255,184,48,.25)}
-.btn-xl{padding:14px 32px;font-size:12px;letter-spacing:.15em;border-radius:6px}
-.btn-sm{padding:5px 11px;font-size:9px}
+.btn-d{background:transparent;color:var(--red);border-color:rgba(var(--red-rgb),.25)}.btn-d:hover{background:rgba(var(--red-rgb),.08)}
+.btn-a{background:rgba(var(--amber-rgb),.15);color:var(--amber);border-color:var(--amber)}.btn-a:hover{background:rgba(var(--amber-rgb),.25)}
+.btn-xl{padding:14px 32px;font-size:13px;letter-spacing:.15em;border-radius:6px}
+.btn-sm{padding:5px 11px;font-size:10px}
 /* form */
 .f{margin-bottom:11px}
-.lbl{display:block;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--t2);margin-bottom:5px}
-.inp{width:100%;background:var(--bg1);border:1px solid var(--line2);border-radius:5px;padding:8px 11px;font-size:11px;color:var(--t0);font-family:var(--mono);outline:none;transition:border-color .15s}
+.lbl{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--t2);margin-bottom:5px}
+.inp{width:100%;background:var(--bg1);border:1px solid var(--line2);border-radius:5px;padding:8px 11px;font-size:12px;color:var(--t0);font-family:var(--mono);outline:none;transition:border-color .15s}
 .inp:focus{border-color:var(--teal)}
-.sel{width:100%;background:var(--bg1);border:1px solid var(--line2);border-radius:5px;padding:8px 11px;font-size:11px;color:var(--t0);font-family:var(--sans);outline:none}
-.ta{width:100%;background:var(--bg1);border:1px solid var(--line2);border-radius:5px;padding:8px 11px;font-size:10px;color:var(--t1);font-family:var(--mono);outline:none;resize:vertical;min-height:70px}
+.sel{width:100%;background:var(--bg1);border:1px solid var(--line2);border-radius:5px;padding:8px 11px;font-size:12px;color:var(--t0);font-family:var(--sans);outline:none}
+.ta{width:100%;background:var(--bg1);border:1px solid var(--line2);border-radius:5px;padding:8px 11px;font-size:11px;color:var(--t1);font-family:var(--mono);outline:none;resize:vertical;min-height:70px}
 /* table */
-.tbl{width:100%;border-collapse:collapse;font-size:11px}
-.tbl th{text-align:left;padding:7px 10px;color:var(--t2);font-size:9px;letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--line)}
-.tbl td{padding:8px 10px;border-bottom:1px solid rgba(10,240,192,.04);color:var(--t1);vertical-align:top}
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{text-align:left;padding:7px 10px;color:var(--t2);font-size:10px;letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--line)}
+.tbl td{padding:8px 10px;border-bottom:1px solid rgba(var(--teal-rgb),.04);color:var(--t1);vertical-align:top}
 .tbl tr:hover td{background:var(--bg3)}
 /* misc layout */
 .col2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .col3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 .flex{display:flex}.gap8{gap:8px}.gap12{gap:12px}.ic{align-items:center}.jb{justify-content:space-between}
 .mb8{margin-bottom:8px}.mb12{margin-bottom:12px}.mb16{margin-bottom:16px}.mb20{margin-bottom:20px}
-.pt{font-size:17px;font-weight:700;margin-bottom:3px}.ps{font-size:10px;color:var(--t2);margin-bottom:18px}
-.tc{color:var(--teal)}.rc{color:var(--red)}.ac{color:var(--amber)}.bc{color:var(--blue)}.mut{color:var(--t2);font-size:10px}
+.pt{font-size:18px;font-weight:700;margin-bottom:3px}.ps{font-size:11px;color:var(--t2);margin-bottom:18px}
+.tc{color:var(--teal)}.rc{color:var(--red)}.ac{color:var(--amber)}.bc{color:var(--blue)}.mut{color:var(--t2);font-size:11px}
 .mono{font-family:var(--mono)}.trunc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chip{font-size:9px;padding:2px 6px;background:var(--bg4);border:1px solid var(--line);border-radius:3px;color:var(--t1);margin:2px}
-.jbox{background:var(--bg1);border:1px solid var(--line);border-radius:5px;padding:10px;font-size:9px;font-family:var(--mono);color:var(--t1);overflow-y:auto;white-space:pre-wrap;word-break:break-all}
+.chip{font-size:10px;padding:2px 6px;background:var(--bg4);border:1px solid var(--line);border-radius:3px;color:var(--t1);margin:2px}
+.jbox{background:var(--bg1);border:1px solid var(--line);border-radius:5px;padding:10px;font-size:10px;font-family:var(--mono);color:var(--t1);overflow-y:auto;white-space:pre-wrap;word-break:break-all}
 .jbox .jk{color:var(--teal)}.jbox .jv{color:var(--t0)}
-.section-sep{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--t2);padding:10px 12px 4px;font-weight:700}
-.inv-box{background:var(--bg1);border:1px solid var(--line2);border-radius:5px;padding:10px;font-size:9px;font-family:var(--mono);color:var(--teal);word-break:break-all;margin-top:8px;max-height:80px;overflow-y:auto}
+.section-sep{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--t2);padding:10px 12px 4px;font-weight:700}
+.inv-box{background:var(--bg1);border:1px solid var(--line2);border-radius:5px;padding:10px;font-size:10px;font-family:var(--mono);color:var(--teal);word-break:break-all;margin-top:8px;max-height:80px;overflow-y:auto}
 /* spinner */
 @keyframes spin{to{transform:rotate(360deg)}}
 .sp{width:12px;height:12px;border:2px solid var(--line2);border-top-color:var(--teal);border-radius:50%;animation:spin .7s linear infinite;display:inline-block}
 /* toasts */
 .toasts{position:fixed;bottom:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:7px;max-width:340px}
-.toast{background:var(--bg3);border:1px solid var(--line2);border-left:3px solid var(--teal);border-radius:6px;padding:10px 14px;font-size:11px;animation:tin .2s ease}
+.toast{background:var(--bg3);border:1px solid var(--line2);border-left:3px solid var(--teal);border-radius:6px;padding:10px 14px;font-size:12px;animation:tin .2s ease}
 .toast.err{border-left-color:var(--red)}.toast.warn{border-left-color:var(--amber)}
 @keyframes tin{from{transform:translateX(20px);opacity:0}to{transform:translateX(0);opacity:1}}
 ::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-track{background:var(--bg1)}
 ::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:3px}
 /* svc */
-.svc{display:flex;align-items:center;gap:7px;padding:4px 0;font-size:10px}
-.svc-n{color:var(--t1);flex:1}.svc-p{font-family:var(--mono);font-size:9px;color:var(--t2)}
+.svc{display:flex;align-items:center;gap:7px;padding:4px 0;font-size:11px}
+.svc-n{color:var(--t1);flex:1}.svc-p{font-family:var(--mono);font-size:10px;color:var(--t2)}
 /* event stream */
 .evlist{max-height:260px;overflow-y:auto}
-.ev{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:10px;align-items:flex-start}
+.ev{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:11px;align-items:flex-start}
 .ev-t{color:var(--t2);min-width:54px;font-family:var(--mono)}.ev-n{min-width:150px;font-weight:700}
 .ev-p{color:var(--t1);word-break:break-all;flex:1}
 .ev-cred .ev-n{color:var(--teal)}.ev-proof .ev-n{color:var(--blue)}.ev-rev .ev-n{color:var(--red)}.ev-conn .ev-n{color:var(--purple)}.ev-other .ev-n{color:var(--t2)}
 
 /* ── PORTAL UI (RP) ────────────────────────────────────────────────────── */
-.portal-wrap{min-height:calc(100vh - 48px);background:linear-gradient(135deg,#06090f 0%,#0d1520 50%,#06090f 100%);display:flex;flex-direction:column;position:relative;z-index:1;overflow:hidden}
-.portal-wrap::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 80% 50% at 50% 0%,rgba(10,240,192,.06) 0%,transparent 70%);pointer-events:none}
+.portal-wrap{min-height:calc(100vh - 48px);background:linear-gradient(135deg,var(--bg) 0%,var(--bg2) 50%,var(--bg) 100%);display:flex;flex-direction:column;position:relative;z-index:1;overflow:hidden}
+.portal-wrap::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 80% 50% at 50% 0%,rgba(var(--teal-rgb),.06) 0%,transparent 70%);pointer-events:none}
 /* Portal top bar */
-.portal-bar{padding:14px 28px;border-bottom:1px solid var(--line2);background:rgba(11,16,23,.8);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:space-between}
-.portal-brand{font-size:15px;font-weight:700;color:var(--t0);letter-spacing:.05em;display:flex;align-items:center;gap:10px}
-.portal-brand-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--teal),var(--blue));border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:16px}
-.portal-brand-sub{font-size:9px;color:var(--t2);font-weight:400;display:block;letter-spacing:.08em}
-.portal-status{font-size:10px;color:var(--t2);display:flex;align-items:center;gap:6px}
+.portal-bar{padding:14px 28px;border-bottom:1px solid var(--line2);background:rgba(var(--bg1-rgb),.8);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:space-between}
+.portal-brand{font-size:16px;font-weight:700;color:var(--t0);letter-spacing:.05em;display:flex;align-items:center;gap:10px}
+.portal-brand-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--teal),var(--blue));border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:17px}
+.portal-brand-sub{font-size:10px;color:var(--t2);font-weight:400;display:block;letter-spacing:.08em}
+.portal-status{font-size:11px;color:var(--t2);display:flex;align-items:center;gap:6px}
 /* Portal body states */
 .portal-body{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 20px}
-.portal-card{background:rgba(16,24,34,.85);border:1px solid var(--line2);border-radius:16px;padding:40px;max-width:480px;width:100%;text-align:center;backdrop-filter:blur(16px);box-shadow:0 24px 80px rgba(0,0,0,.5)}
-.portal-card h1{font-size:22px;font-weight:700;margin-bottom:6px;color:var(--t0)}
-.portal-card p{font-size:12px;color:var(--t2);margin-bottom:28px;line-height:1.6}
+.portal-card{background:rgba(var(--bg2-rgb),.85);border:1px solid var(--line2);border-radius:16px;padding:40px;max-width:480px;width:100%;text-align:center;backdrop-filter:blur(16px);box-shadow:0 24px 80px rgba(0,0,0,.5)}
+.portal-card h1{font-size:23px;font-weight:700;margin-bottom:6px;color:var(--t0)}
+.portal-card p{font-size:13px;color:var(--t2);margin-bottom:28px;line-height:1.6}
 /* QR code */
 .qr-wrap{width:180px;height:180px;margin:0 auto 20px;background:white;border-radius:10px;padding:10px;position:relative}
 .qr-wrap img{width:100%;height:100%;border-radius:4px}
-.qr-overlay{position:absolute;inset:0;background:rgba(11,16,23,.85);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:opacity .2s}
-.qr-overlay:hover{background:rgba(11,16,23,.7)}
+.qr-overlay{position:absolute;inset:0;background:rgba(var(--bg1-rgb),.85);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:opacity .2s}
+.qr-overlay:hover{background:rgba(var(--bg1-rgb),.7)}
 /* Pipeline steps */
 .pipeline{display:flex;flex-direction:column;gap:0;text-align:left;margin:16px 0}
 .pipe-step{display:flex;align-items:flex-start;gap:14px;padding:12px 0;border-bottom:1px solid var(--line);position:relative}
 .pipe-step:last-child{border-bottom:none}
-.pipe-dot{width:28px;height:28px;border-radius:50%;border:2px solid var(--line2);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;transition:all .3s}
+.pipe-dot{width:28px;height:28px;border-radius:50%;border:2px solid var(--line2);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;transition:all .3s}
 .pipe-dot.wait{color:var(--t2)}
-.pipe-dot.active{border-color:var(--amber);color:var(--amber);box-shadow:0 0 12px rgba(255,184,48,.3);animation:pulse 1.5s infinite}
+.pipe-dot.active{border-color:var(--amber);color:var(--amber);box-shadow:0 0 12px rgba(var(--amber-rgb),.3);animation:pulse 1.5s infinite}
 .pipe-dot.done{background:var(--teal);border-color:var(--teal);color:var(--bg)}
 .pipe-dot.fail{background:var(--red);border-color:var(--red);color:white}
 .pipe-info{flex:1}
-.pipe-label{font-size:12px;font-weight:600;color:var(--t0);margin-bottom:2px}
-.pipe-detail{font-size:10px;color:var(--t2)}
+.pipe-label{font-size:13px;font-weight:600;color:var(--t0);margin-bottom:2px}
+.pipe-detail{font-size:11px;color:var(--t2)}
 .pipe-detail.active{color:var(--amber)}.pipe-detail.done{color:var(--teal)}
 /* Success state */
 .portal-success{text-align:center}
-.success-icon{width:70px;height:70px;background:linear-gradient(135deg,rgba(10,240,192,.15),rgba(34,197,94,.15));border:2px solid var(--teal);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;margin:0 auto 20px}
+.success-icon{width:70px;height:70px;background:linear-gradient(135deg,rgba(var(--teal-rgb),.15),rgba(34,197,94,.15));border:2px solid var(--teal);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:31px;margin:0 auto 20px}
 .success-attrs{background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:14px;text-align:left;margin:16px 0}
-.success-attr-row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line);font-size:11px}
+.success-attr-row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line);font-size:12px}
 .success-attr-row:last-child{border-bottom:none}
 .success-attr-row span:first-child{color:var(--t2)}.success-attr-row span:last-child{color:var(--t0);font-weight:600}
-.token-pill{background:rgba(61,142,255,.1);border:1px solid rgba(61,142,255,.25);border-radius:20px;padding:5px 12px;font-size:9px;color:var(--blue);font-family:var(--mono);display:inline-block;margin-top:10px}
+.token-pill{background:rgba(var(--blue-rgb),.1);border:1px solid rgba(var(--blue-rgb),.25);border-radius:20px;padding:5px 12px;font-size:10px;color:var(--blue);font-family:var(--mono);display:inline-block;margin-top:10px}
 /* Proof request notification (Holder) */
-.proof-req-banner{background:linear-gradient(135deg,rgba(255,184,48,.08),rgba(255,184,48,.04));border:1px solid rgba(255,184,48,.4);border-radius:10px;padding:16px;margin-bottom:10px;position:relative;overflow:hidden}
+.proof-req-banner{background:linear-gradient(135deg,rgba(var(--amber-rgb),.08),rgba(var(--amber-rgb),.04));border:1px solid rgba(var(--amber-rgb),.4);border-radius:10px;padding:16px;margin-bottom:10px;position:relative;overflow:hidden}
 .proof-req-banner::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--amber)}
-.proof-req-portal{font-size:11px;font-weight:700;color:var(--t0);margin-bottom:4px}
-.proof-req-asking{font-size:10px;color:var(--t2);margin-bottom:10px}
+.proof-req-portal{font-size:12px;font-weight:700;color:var(--t0);margin-bottom:4px}
+.proof-req-asking{font-size:11px;color:var(--t2);margin-bottom:10px}
 .proof-req-attrs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}
 `;
 
@@ -311,7 +327,7 @@ function Holder({ gw, toast }) {
     <div className="lay">
       <div className="sb">
         <div style={{ padding: "14px 12px 10px", borderBottom: "1px solid var(--line)", marginBottom: 8 }}>
-          <div className="pt" style={{ fontSize: 13 }}>My Wallet</div>
+          <div className="pt" style={{ fontSize: 14 }}>My Wallet</div>
           <div className="mut">{creds.length} credential{creds.length !== 1 ? "s" : ""}</div>
         </div>
 
@@ -360,8 +376,8 @@ function Holder({ gw, toast }) {
               const prev = rec.cred_preview || rec.by_format?.cred_offer?.indy?.credential_proposal;
               return (
                 <div key={id || i} className="cred offer-card">
-                  <div style={{ fontSize: 9, color: "var(--amber)", marginBottom: 3 }}>New Credential</div>
-                  <div style={{ fontSize: 10, marginBottom: 6, color: "var(--t0)" }}>{prev?.attributes?.map(a => a.name).join(", ") || "credentials"}</div>
+                  <div style={{ fontSize: 10, color: "var(--amber)", marginBottom: 3 }}>New Credential</div>
+                  <div style={{ fontSize: 11, marginBottom: 6, color: "var(--t0)" }}>{prev?.attributes?.map(a => a.name).join(", ") || "credentials"}</div>
                   <button className="btn btn-a btn-sm" onClick={() => acceptOffer(id)} disabled={loading[id]}>
                     {loading[id] ? <Sp /> : "Accept"}
                   </button>
@@ -377,8 +393,8 @@ function Holder({ gw, toast }) {
           {creds.length === 0 && <div className="mut" style={{ padding: "14px 0" }}>No credentials yet.</div>}
           {creds.map(c => (
             <div key={c.referent} className={`cred ${sel === c.referent ? "on" : ""}`} onClick={() => setSel(c.referent)}>
-              <div style={{ fontSize: 9, color: "var(--teal)", letterSpacing: ".1em", textTransform: "uppercase", marginBottom: 3 }}>{c.schema_id?.split(":").slice(-2).join(":")}</div>
-              <div style={{ fontSize: 9, color: "var(--t2)", marginBottom: 5 }} className="trunc">{c.referent}</div>
+              <div style={{ fontSize: 10, color: "var(--teal)", letterSpacing: ".1em", textTransform: "uppercase", marginBottom: 3 }}>{c.schema_id?.split(":").slice(-2).join(":")}</div>
+              <div style={{ fontSize: 10, color: "var(--t2)", marginBottom: 5 }} className="trunc">{c.referent}</div>
               <div style={{ display: "flex", flexWrap: "wrap" }}>{Object.keys(c.attrs || {}).map(k => <span key={k} className="chip">{k}</span>)}</div>
             </div>
           ))}
@@ -391,8 +407,8 @@ function Holder({ gw, toast }) {
       <div className="main">
         {!selCred ? (
           <div style={{ height: 300, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, opacity: .4 }}>
-            <div style={{ fontSize: 38 }}>⬡</div>
-            <div style={{ fontSize: 12 }}>Select a credential to view details, build ZKPs, or present manually</div>
+            <div style={{ fontSize: 39 }}>⬡</div>
+            <div style={{ fontSize: 13 }}>Select a credential to view details, build ZKPs, or present manually</div>
           </div>
         ) : <CredDetail cred={selCred} toast={toast} />}
       </div>
@@ -431,7 +447,7 @@ function CredDetail({ cred, toast }) {
   return (
     <>
       <div className="flex ic jb mb16">
-        <div><div className="pt">{cred.schema_id?.split(":").slice(-2, -1)[0]?.replace(/_/g, " ") || "Credential"}</div><div className="ps mono" style={{ fontSize: 10 }}>{cred.referent}</div></div>
+        <div><div className="pt">{cred.schema_id?.split(":").slice(-2, -1)[0]?.replace(/_/g, " ") || "Credential"}</div><div className="ps mono" style={{ fontSize: 11 }}>{cred.referent}</div></div>
         <span className="badge bg">ACTIVE</span>
       </div>
       <div className="col2">
@@ -440,10 +456,10 @@ function CredDetail({ cred, toast }) {
             <div className="ch"><span className="ct">Selective Disclosure</span><span className="mut">{sel.length}/{Object.keys(attrs).length}</span></div>
             <div className="cb">
               {Object.entries(attrs).map(([k, v]) => (
-                <label key={k} style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 0", cursor: "pointer", fontSize: 11, borderBottom: "1px solid var(--line)" }} onClick={() => toggle(k)}>
+                <label key={k} style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 0", cursor: "pointer", fontSize: 12, borderBottom: "1px solid var(--line)" }} onClick={() => toggle(k)}>
                   <input type="checkbox" checked={sel.includes(k)} onChange={() => { }} style={{ accentColor: "var(--teal)", width: 14, height: 14 }} />
                   <span style={{ flex: 1 }}>{k}</span>
-                  {sel.includes(k) ? <span style={{ color: "var(--t0)", fontSize: 10 }}>{String(v).slice(0, 22)}</span> : <span className="badge ba" style={{ fontSize: 8 }}>HIDDEN</span>}
+                  {sel.includes(k) ? <span style={{ color: "var(--t0)", fontSize: 11 }}>{String(v).slice(0, 22)}</span> : <span className="badge ba" style={{ fontSize: 9 }}>HIDDEN</span>}
                 </label>
               ))}
             </div>
@@ -481,10 +497,10 @@ function IssuerTab({ gw, toast }) {
     <div className="lay">
       <div className="sb">
         <div style={{ padding: "14px 12px 10px", borderBottom: "1px solid var(--line)", marginBottom: 8 }}>
-          <div className="pt" style={{ fontSize: 13 }}>Issuer Agent</div><div className="mut">Government / University</div>
+          <div className="pt" style={{ fontSize: 14 }}>Issuer Agent</div><div className="mut">Government / University</div>
         </div>
         {["setup", "issue", "records"].map(t => (
-          <button key={t} onClick={() => setSub(t)} style={{ display: "block", width: "100%", textAlign: "left", padding: "10px 16px", fontSize: 10, letterSpacing: ".1em", textTransform: "uppercase", color: sub === t ? "var(--teal)" : "var(--t2)", background: sub === t ? "rgba(10,240,192,.07)" : "none", border: "none", cursor: "pointer", fontFamily: "var(--sans)", fontWeight: 700 }}>
+          <button key={t} onClick={() => setSub(t)} style={{ display: "block", width: "100%", textAlign: "left", padding: "10px 16px", fontSize: 11, letterSpacing: ".1em", textTransform: "uppercase", color: sub === t ? "var(--teal)" : "var(--t2)", background: sub === t ? "rgba(var(--teal-rgb),.07)" : "none", border: "none", cursor: "pointer", fontFamily: "var(--sans)", fontWeight: 700 }}>
             {t === "setup" ? "① Setup & Connect" : t === "issue" ? "② Issue Credential" : "③ Records & Revoke"}
           </button>
         ))}
@@ -526,7 +542,7 @@ function IssuerSetup({ toast, gw }) {
               <div className="mut mb8">Generate an OOB invitation for the holder wallet.</div>
               <button className="btn btn-p" style={{ width: "100%" }} onClick={async () => { setBusy("inv"); try { const d = await post("/issuer/create-invitation"); setInv(d); toast.add("Invitation created"); } catch (e) { toast.add(e.message, "err"); } setBusy(""); }} disabled={busy === "inv"}>{busy === "inv" ? <Sp /> : "Generate Invitation"}</button>
               {inv && <><div className="inv-box">{JSON.stringify(inv.invitation)}</div><button className="btn btn-g btn-sm" style={{ marginTop: 6 }} onClick={() => { try { navigator.clipboard.writeText(JSON.stringify(inv.invitation)); } catch { } toast.add("Copied"); }}>Copy Invitation JSON</button></>}
-              {conns.length > 0 && <div style={{ marginTop: 10 }}><div className="mut mb8">Connections:</div>{conns.slice(0, 5).map(c => <div key={c.connection_id} className="flex ic gap8" style={{ padding: "4px 0", fontSize: 10 }}><span className={`badge ${c.state === "active" || c.state === "completed" ? "bg" : "ba"}`}>{c.state}</span><span className="trunc" style={{ flex: 1 }}>{c.their_label || c.connection_id.slice(0, 20)}</span></div>)}</div>}
+              {conns.length > 0 && <div style={{ marginTop: 10 }}><div className="mut mb8">Connections:</div>{conns.slice(0, 5).map(c => <div key={c.connection_id} className="flex ic gap8" style={{ padding: "4px 0", fontSize: 11 }}><span className={`badge ${c.state === "active" || c.state === "completed" ? "bg" : "ba"}`}>{c.state}</span><span className="trunc" style={{ flex: 1 }}>{c.their_label || c.connection_id.slice(0, 20)}</span></div>)}</div>}
             </div>
           </div>
         </div>
@@ -538,7 +554,7 @@ function IssuerSetup({ toast, gw }) {
               <div className="f"><label className="lbl">Version</label><input className="inp" value={sVer} onChange={e => setSVer(e.target.value)} style={{ width: 80 }} /></div>
               <div className="f"><label className="lbl">Attributes</label><input className="inp" value={sAttrs} onChange={e => setSAttrs(e.target.value)} /></div>
               <button className="btn btn-p" style={{ width: "100%" }} onClick={async () => { const attrs = sAttrs.split(",").map(a => a.trim()).filter(Boolean); setBusy("schema"); try { const d = await post("/issuer/publish-schema", { schema_name: sName, schema_version: sVer, attributes: attrs }); toast.add(`Schema: ${d.schema_id}`); setDefSchema(d.schema_id); await reload(); } catch (e) { toast.add(e.message, "err"); } setBusy(""); }} disabled={busy === "schema"}>{busy === "schema" ? <Sp /> : "Publish to Ledger"}</button>
-              {schemas.length > 0 && <div style={{ marginTop: 8 }}>{schemas.map(s => <div key={s.id} style={{ fontSize: 9, color: "var(--teal)", marginBottom: 2 }}>{s.id}</div>)}</div>}
+              {schemas.length > 0 && <div style={{ marginTop: 8 }}>{schemas.map(s => <div key={s.id} style={{ fontSize: 10, color: "var(--teal)", marginBottom: 2 }}>{s.id}</div>)}</div>}
             </div>
           </div>
           <div className="card">
@@ -547,7 +563,7 @@ function IssuerSetup({ toast, gw }) {
               <div className="f"><label className="lbl">Schema</label><select className="sel" value={defSchema} onChange={e => setDefSchema(e.target.value)}><option value="">— select —</option>{schemas.map(s => <option key={s.id} value={s.id}>{s.name || s.id}</option>)}</select></div>
               <div className="f"><label className="lbl">Tag</label><input className="inp" value={defTag} onChange={e => setDefTag(e.target.value)} style={{ width: 120 }} /></div>
               <button className="btn btn-p" style={{ width: "100%" }} onClick={async () => { const sid = defSchema || schemas[0]?.id; if (!sid) { toast.add("Select schema", "warn"); return; } setBusy("def"); try { const d = await post("/issuer/publish-cred-def", { schema_id: sid, tag: defTag }); toast.add(`Cred def: ${d.credential_definition_id}`); await reload(); } catch (e) { toast.add(e.message, "err"); } setBusy(""); }} disabled={busy === "def"}>{busy === "def" ? <Sp /> : "Publish Cred Def"}</button>
-              {defs.length > 0 && <div style={{ marginTop: 8 }}>{defs.map(d => <div key={d} style={{ fontSize: 9, color: "var(--teal)", marginBottom: 2 }}>{d}</div>)}</div>}
+              {defs.length > 0 && <div style={{ marginTop: 8 }}>{defs.map(d => <div key={d} style={{ fontSize: 10, color: "var(--teal)", marginBottom: 2 }}>{d}</div>)}</div>}
             </div>
           </div>
         </div>
@@ -612,7 +628,7 @@ function IssuerRecords({ toast, gw }) {
             {issued.length === 0 && <tr><td colSpan={5} style={{ textAlign: "center", color: "var(--t2)", padding: 20 }}>No records</td></tr>}
             {issued.map((row, i) => {
               const r = row.cred_ex_record || row; const id = r.cred_ex_id || String(i); const cdId = (r.by_format?.cred_offer?.indy?.cred_def_id || r.cred_def_id || "—").split(":").slice(-2).join(":");
-              return <tr key={id}><td className="mono trunc" style={{ fontSize: 9, maxWidth: 130 }}>{id.slice(0, 18)}…</td><td style={{ fontSize: 9 }}>{r.connection_id?.slice(0, 14) || "—"}</td><td style={{ fontSize: 9 }}>{cdId}</td><td><span className={`badge ${r.state === "credential_acked" || r.state === "done" ? "bg" : r.state === "abandoned" ? "br" : "ba"}`}>{r.state}</span></td>
+              return <tr key={id}><td className="mono trunc" style={{ fontSize: 10, maxWidth: 130 }}>{id.slice(0, 18)}…</td><td style={{ fontSize: 10 }}>{r.connection_id?.slice(0, 14) || "—"}</td><td style={{ fontSize: 10 }}>{cdId}</td><td><span className={`badge ${r.state === "credential_acked" || r.state === "done" ? "bg" : r.state === "abandoned" ? "br" : "ba"}`}>{r.state}</span></td>
                 <td>{(r.state === "credential_acked" || r.state === "done") && <button className="btn btn-d btn-sm" onClick={async () => { setBusy(p => ({ ...p, [id]: true })); try { await post("/issuer/revoke", { cred_ex_id: id }); toast.add("Revocation submitted", "warn"); setTimeout(reload, 1500); } catch (e) { toast.add(e.message, "err"); } setBusy(p => ({ ...p, [id]: false })); }} disabled={busy[id]}>{busy[id] ? <Sp /> : "Revoke"}</button>}</td></tr>;
             })}
           </tbody></table>
@@ -767,7 +783,7 @@ function RPTab({ gw, toast }) {
 
       {/* Setup bar (hidden in success state) */}
       {phase !== "success" && (
-        <div style={{ background: "rgba(11,16,23,.6)", borderBottom: "1px solid var(--line)", padding: "8px 24px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <div style={{ background: "rgba(var(--bg1-rgb),.6)", borderBottom: "1px solid var(--line)", padding: "8px 24px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <select className="sel" style={{ maxWidth: 220 }} value={connId} onChange={e => setConnId(e.target.value)}>
             <option value="">— select holder connection —</option>
             {conns.map(c => <option key={c.connection_id} value={c.connection_id}>{c.their_label || c.connection_id.slice(0, 20)}</option>)}
@@ -793,16 +809,16 @@ function RPTab({ gw, toast }) {
         {/* ── IDLE ── */}
         {phase === "idle" && (
           <div className="portal-card">
-            <div style={{ fontSize: 40, marginBottom: 16 }}>🏛</div>
+            <div style={{ fontSize: 41, marginBottom: 16 }}>🏛</div>
             <h1>Identity Verification Required</h1>
             <p>SIDAK uses Self-Sovereign Identity technology. Your credentials are verified directly from your digital wallet — no data is stored on this server.</p>
             <button className="btn btn-p btn-xl" onClick={startVerification} disabled={busy === "start" || !connId} style={{ width: "100%", marginBottom: 16 }}>
               {busy === "start" ? <><Sp />Initiating…</> : "Verify My Identity →"}
             </button>
-            {!connId && <div className="mut" style={{ fontSize: 10, textAlign: "center" }}>Select a holder connection in the setup bar above</div>}
+            {!connId && <div className="mut" style={{ fontSize: 11, textAlign: "center" }}>Select a holder connection in the setup bar above</div>}
             <div style={{ marginTop: 20, display: "flex", gap: 16, justifyContent: "center", flexWrap: "wrap" }}>
               {["🔒 Zero-knowledge proof", "⛓ Blockchain-anchored", "👁 No data stored"].map(f => (
-                <div key={f} style={{ fontSize: 10, color: "var(--t2)", display: "flex", alignItems: "center", gap: 4 }}>{f}</div>
+                <div key={f} style={{ fontSize: 11, color: "var(--t2)", display: "flex", alignItems: "center", gap: 4 }}>{f}</div>
               ))}
             </div>
           </div>
@@ -813,23 +829,23 @@ function RPTab({ gw, toast }) {
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24, maxWidth: 820, width: "100%" }}>
             {/* Left: QR + code */}
             <div className="portal-card" style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-              <div style={{ fontSize: 11, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--t2)", marginBottom: 12 }}>
+              <div style={{ fontSize: 12, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--t2)", marginBottom: 12 }}>
                 {phase === "qr" ? "Scan with Wallet App" : "Waiting for Wallet…"}
               </div>
               <div className="qr-wrap">
                 <QRCode data={qrData} size={160} />
               </div>
-              <div style={{ fontSize: 12, color: "var(--t2)", marginBottom: 6 }}>or use browser wallet below</div>
-              <div style={{ fontSize: 36, fontFamily: "var(--mono)", fontWeight: 700, letterSpacing: ".35em", color: "var(--teal)", textShadow: "0 0 20px rgba(10,240,192,.4)", margin: "8px 0" }}>
+              <div style={{ fontSize: 13, color: "var(--t2)", marginBottom: 6 }}>or use browser wallet below</div>
+              <div style={{ fontSize: 37, fontFamily: "var(--mono)", fontWeight: 700, letterSpacing: ".35em", color: "var(--teal)", textShadow: "0 0 20px rgba(var(--teal-rgb),.4)", margin: "8px 0" }}>
                 {challenge.code}
               </div>
               {timer > 0 && <div className="mut">Expires in {Math.floor(timer / 60)}:{String(timer % 60).padStart(2, "0")}</div>}
               {phase === "waiting" && (
-                <div style={{ marginTop: 16, display: "flex", alignItems: "center", gap: 8, fontSize: 11, color: "var(--amber)" }}>
+                <div style={{ marginTop: 16, display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "var(--amber)" }}>
                   <span className="sp" style={{ borderTopColor: "var(--amber)" }} />Waiting for holder to approve…
                 </div>
               )}
-              <div style={{ marginTop: 16, fontSize: 10, color: "var(--t2)", background: "var(--bg3)", border: "1px solid var(--line)", borderRadius: 5, padding: "8px 10px", fontFamily: "var(--mono)", wordBreak: "break-all", maxWidth: "100%" }}>
+              <div style={{ marginTop: 16, fontSize: 11, color: "var(--t2)", background: "var(--bg3)", border: "1px solid var(--line)", borderRadius: 5, padding: "8px 10px", fontFamily: "var(--mono)", wordBreak: "break-all", maxWidth: "100%" }}>
                 {challenge.nonce?.slice(0, 32)}…
               </div>
               <button className="btn btn-g btn-sm" style={{ marginTop: 8 }} onClick={() => { try { navigator.clipboard.writeText(challenge.nonce); } catch { } toast.add("Nonce copied for Holder → ZKP field"); }}>
@@ -839,7 +855,7 @@ function RPTab({ gw, toast }) {
 
             {/* Right: pipeline */}
             <div className="portal-card">
-              <div style={{ fontSize: 11, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--t2)", marginBottom: 16 }}>Verification Pipeline</div>
+              <div style={{ fontSize: 12, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--t2)", marginBottom: 16 }}>Verification Pipeline</div>
               <div className="pipeline">
                 {PIPELINE_STEPS.map(step => {
                   const st = pipeState[step.key] || "wait";
@@ -858,7 +874,7 @@ function RPTab({ gw, toast }) {
                   );
                 })}
               </div>
-              <div style={{ marginTop: 12, fontSize: 10, color: "var(--t2)", borderTop: "1px solid var(--line)", paddingTop: 10 }}>
+              <div style={{ marginTop: 12, fontSize: 11, color: "var(--t2)", borderTop: "1px solid var(--line)", paddingTop: 10 }}>
                 The holder needs to:<br />
                 1. Go to <strong style={{ color: "var(--teal)" }}>Holder Wallet</strong> tab<br />
                 2. Click <strong style={{ color: "var(--amber)" }}>Approve &amp; Present</strong> on the incoming request
@@ -904,8 +920,8 @@ function RPTab({ gw, toast }) {
             {result.threshold_token && (
               <div style={{ marginTop: 16 }}>
                 <details>
-                  <summary style={{ fontSize: 10, color: "var(--t2)", cursor: "pointer" }}>View threshold token</summary>
-                  <div className="jbox" style={{ marginTop: 8, maxHeight: 80, fontSize: 8 }}>{result.threshold_token.token}</div>
+                  <summary style={{ fontSize: 11, color: "var(--t2)", cursor: "pointer" }}>View threshold token</summary>
+                  <div className="jbox" style={{ marginTop: 8, maxHeight: 80, fontSize: 9 }}>{result.threshold_token.token}</div>
                 </details>
               </div>
             )}
@@ -915,7 +931,7 @@ function RPTab({ gw, toast }) {
         {/* ── FAIL ── */}
         {phase === "fail" && (
           <div className="portal-card" style={{ maxWidth: 400 }}>
-            <div style={{ fontSize: 40, marginBottom: 16 }}>✗</div>
+            <div style={{ fontSize: 41, marginBottom: 16 }}>✗</div>
             <h1 style={{ color: "var(--red)" }}>Verification Failed</h1>
             <p>Your credentials could not be verified. This may be because the credential has been revoked or the proof is invalid.</p>
             <button className="btn btn-g" style={{ width: "100%", marginTop: 20 }} onClick={reset}>Try Again</button>
@@ -953,11 +969,11 @@ function DBTab({ gw, toast, services, events }) {
     <div className="lay">
       <div className="sb">
         <div style={{ padding: "14px 12px 10px", borderBottom: "1px solid var(--line)", marginBottom: 8 }}>
-          <div className="pt" style={{ fontSize: 13 }}>DB Inspector</div><div className="mut">{upCount}/{Object.keys(services).length} services live</div>
+          <div className="pt" style={{ fontSize: 14 }}>DB Inspector</div><div className="mut">{upCount}/{Object.keys(services).length} services live</div>
         </div>
         <div style={{ padding: "0 8px 10px", borderBottom: "1px solid var(--line)", marginBottom: 8 }}>
-          {SECS.map(s => <button key={s.id} onClick={() => setSec(s.id)} style={{ display: "block", width: "100%", textAlign: "left", padding: "9px 10px", fontSize: 10, letterSpacing: ".09em", textTransform: "uppercase", color: sec === s.id ? "var(--teal)" : "var(--t2)", background: sec === s.id ? "rgba(10,240,192,.07)" : "none", border: "none", cursor: "pointer", fontFamily: "var(--sans)", fontWeight: 700, borderRadius: 4 }}>
-            {s.l}{s.id === "fraud" && (data.fraud?.length || 0) > 0 && <span className="badge br" style={{ marginLeft: 7, fontSize: 8 }}>{data.fraud.length}</span>}
+          {SECS.map(s => <button key={s.id} onClick={() => setSec(s.id)} style={{ display: "block", width: "100%", textAlign: "left", padding: "9px 10px", fontSize: 11, letterSpacing: ".09em", textTransform: "uppercase", color: sec === s.id ? "var(--teal)" : "var(--t2)", background: sec === s.id ? "rgba(var(--teal-rgb),.07)" : "none", border: "none", cursor: "pointer", fontFamily: "var(--sans)", fontWeight: 700, borderRadius: 4 }}>
+            {s.l}{s.id === "fraud" && (data.fraud?.length || 0) > 0 && <span className="badge br" style={{ marginLeft: 7, fontSize: 9 }}>{data.fraud.length}</span>}
           </button>)}
         </div>
         <Svcs services={services} />
@@ -970,7 +986,7 @@ function DBTab({ gw, toast, services, events }) {
           <div className="pt">Accumulator State</div><div className="ps">A = g^(p₁·p₂·…·pₖ) mod n</div>
           <div className="col3 mb16">
             {[["Epoch", data.acc.epoch], ["Members", data.acc.member_count], ["Status", "ACTIVE"]].map(([l, v]) => (
-              <div key={l} className="card" style={{ textAlign: "center", padding: 16 }}><div style={{ fontSize: 28, fontWeight: 700, color: "var(--teal)" }}>{v}</div><div className="mut">{l}</div></div>
+              <div key={l} className="card" style={{ textAlign: "center", padding: 16 }}><div style={{ fontSize: 29, fontWeight: 700, color: "var(--teal)" }}>{v}</div><div className="mut">{l}</div></div>
             ))}
           </div>
           <div className="card"><div className="ch"><span className="ct">Root A</span></div><div className="cb"><div className="jbox" style={{ maxHeight: 70 }}>{data.acc.accumulator}</div></div></div>
@@ -981,24 +997,24 @@ function DBTab({ gw, toast, services, events }) {
           <div className="card"><div className="ch"><span className="ct">Operations ({(data.audit || []).length})</span><span className="badge bg">APPEND-ONLY</span></div><div className="cb" style={{ padding: 0 }}>
             <table className="tbl"><thead><tr><th>Epoch</th><th>Op</th><th>Element</th><th>Time</th></tr></thead><tbody>
               {(data.audit || []).length === 0 && <tr><td colSpan={4} style={{ textAlign: "center", color: "var(--t2)", padding: 16 }}>No entries</td></tr>}
-              {(data.audit || []).map((e, i) => <tr key={i}><td className="mono">{e.epoch}</td><td style={{ color: e.operation === "ADD" ? "var(--teal)" : "var(--red)" }}>{e.operation}</td><td className="mono" style={{ fontSize: 9 }}>{e.element_prefix}</td><td style={{ fontSize: 9, color: "var(--t2)" }}>{ts(e.timestamp)}</td></tr>)}
+              {(data.audit || []).map((e, i) => <tr key={i}><td className="mono">{e.epoch}</td><td style={{ color: e.operation === "ADD" ? "var(--teal)" : "var(--red)" }}>{e.operation}</td><td className="mono" style={{ fontSize: 10 }}>{e.element_prefix}</td><td style={{ fontSize: 10, color: "var(--t2)" }}>{ts(e.timestamp)}</td></tr>)}
             </tbody></table>
           </div></div>
         </>}
         {sec === "fraud" && <>
           <div className="pt">Fraud Alerts</div><div className="ps">Rapid revocation · replay · double presentation</div>
-          {(data.fraud || []).length === 0 ? <div style={{ textAlign: "center", padding: 60, opacity: .4 }}><div style={{ fontSize: 40 }}>✓</div><div style={{ marginTop: 8 }}>No alerts</div></div> :
-            (data.fraud || []).map((a, i) => <div key={i} className="card mb8" style={{ borderColor: a.severity === "HIGH" || a.severity === "CRITICAL" ? "rgba(255,69,96,.3)" : "rgba(255,184,48,.3)" }}><div className="cb"><div className="flex ic gap8 mb8"><span className={`badge ${a.severity === "HIGH" || a.severity === "CRITICAL" ? "br" : "ba"}`}>{a.severity}</span><span style={{ fontWeight: 700 }}>{a.event_type}</span><span className="mut">{ts(a.timestamp)}</span></div><div style={{ fontSize: 11, color: "var(--t1)" }}>{a.description}</div></div></div>)}
+          {(data.fraud || []).length === 0 ? <div style={{ textAlign: "center", padding: 60, opacity: .4 }}><div style={{ fontSize: 41 }}>✓</div><div style={{ marginTop: 8 }}>No alerts</div></div> :
+            (data.fraud || []).map((a, i) => <div key={i} className="card mb8" style={{ borderColor: a.severity === "HIGH" || a.severity === "CRITICAL" ? "rgba(var(--red-rgb),.3)" : "rgba(var(--amber-rgb),.3)" }}><div className="cb"><div className="flex ic gap8 mb8"><span className={`badge ${a.severity === "HIGH" || a.severity === "CRITICAL" ? "br" : "ba"}`}>{a.severity}</span><span style={{ fontWeight: 700 }}>{a.event_type}</span><span className="mut">{ts(a.timestamp)}</span></div><div style={{ fontSize: 12, color: "var(--t1)" }}>{a.description}</div></div></div>)}
         </>}
         {sec === "rekor" && <>
           <div className="pt">Transparency Log</div><div className="ps">Merkle-tree — every verification hashed</div>
           {data.rekor ? <>
             <div className="col2 mb16">
-              {[["Tree Size", data.rekor.tree_size || 0], ["Status", "ACTIVE"]].map(([l, v]) => <div key={l} className="card" style={{ textAlign: "center", padding: 16 }}><div style={{ fontSize: 28, fontWeight: 700, color: "var(--blue)" }}>{v}</div><div className="mut">{l}</div></div>)}
+              {[["Tree Size", data.rekor.tree_size || 0], ["Status", "ACTIVE"]].map(([l, v]) => <div key={l} className="card" style={{ textAlign: "center", padding: 16 }}><div style={{ fontSize: 29, fontWeight: 700, color: "var(--blue)" }}>{v}</div><div className="mut">{l}</div></div>)}
             </div>
             <div className="card"><div className="ch"><span className="ct">Entries</span></div><div className="cb" style={{ padding: 0 }}><table className="tbl"><thead><tr><th>Index</th><th>Data</th></tr></thead><tbody>
               {(data.rekor.entries || []).length === 0 && <tr><td colSpan={2} style={{ textAlign: "center", color: "var(--t2)", padding: 16 }}>No entries yet</td></tr>}
-              {(data.rekor.entries || []).map((e, i) => <tr key={i}><td className="mono">{e.index}</td><td style={{ fontSize: 9 }} className="trunc">{JSON.stringify(e.data).slice(0, 100)}</td></tr>)}
+              {(data.rekor.entries || []).map((e, i) => <tr key={i}><td className="mono">{e.index}</td><td style={{ fontSize: 10 }} className="trunc">{JSON.stringify(e.data).slice(0, 100)}</td></tr>)}
             </tbody></table></div></div>
           </> : <div className="mut">Loading…</div>}
         </>}
@@ -1006,7 +1022,7 @@ function DBTab({ gw, toast, services, events }) {
           <div className="pt">VDR Ledger (Hyperledger Indy)</div><div className="ps">4-node RBFT — DIDs, schemas, cred defs</div>
           <div className="card"><div className="cb" style={{ padding: 0 }}><table className="tbl"><thead><tr><th>Seq#</th><th>Type</th><th>From DID</th><th>Time</th></tr></thead><tbody>
             {!(data.ledger?.data?.length) && <tr><td colSpan={4} style={{ textAlign: "center", color: "var(--t2)", padding: 16 }}>No transactions or ledger unreachable</td></tr>}
-            {(data.ledger?.data || []).map((tx, i) => <tr key={i}><td className="mono">{tx.seqNo || i}</td><td>{tx.txn?.type || tx.type || "—"}</td><td className="mono trunc" style={{ fontSize: 9, maxWidth: 140 }}>{tx.txn?.metadata?.from || "—"}</td><td style={{ fontSize: 9, color: "var(--t2)" }}>{tx.txnMetadata?.txnTime ? new Date(tx.txnMetadata.txnTime * 1000).toLocaleString() : "—"}</td></tr>)}
+            {(data.ledger?.data || []).map((tx, i) => <tr key={i}><td className="mono">{tx.seqNo || i}</td><td>{tx.txn?.type || tx.type || "—"}</td><td className="mono trunc" style={{ fontSize: 10, maxWidth: 140 }}>{tx.txn?.metadata?.from || "—"}</td><td style={{ fontSize: 10, color: "var(--t2)" }}>{tx.txnMetadata?.txnTime ? new Date(tx.txnMetadata.txnTime * 1000).toLocaleString() : "—"}</td></tr>)}
           </tbody></table></div></div>
         </>}
         {sec === "events" && <>
@@ -1027,6 +1043,12 @@ function DBTab({ gw, toast, services, events }) {
 // ROOT
 // ════════════════════════════════════════════════════════════════════════════
 export default function App() {
+  const [darkMode, setDarkMode] = useState(true);
+  
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
+
   const [tab, setTab] = useState("rp");   // start on RP to demo the portal first
   const toast = useToast();
   const gw = useGateway();
@@ -1038,9 +1060,12 @@ export default function App() {
         <div className="nav-logo"><span>SSI</span><span>/DID</span></div>
         {TABS.map(t => <button key={t.id} className={`tab ${tab === t.id ? "on" : ""}`} onClick={() => setTab(t.id)}>{t.l}</button>)}
         <div className="ws-pill">
+          <button onClick={() => setDarkMode(!darkMode)} style={{background:'transparent', border:'1px solid var(--line2)', color:'var(--t1)', borderRadius:'5px', padding:'4px 8px', fontSize:'10px', cursor:'pointer', marginRight:'12px', display:'flex', alignItems:'center', gap:'4px', fontFamily:'var(--sans)', fontWeight:600}}>
+            {darkMode ? '☀️ Light' : '🌙 Dark'}
+          </button>
           {gw.live ? <span className="live-dot" /> : <span className="dead-dot" />}
-          <span style={{ fontSize: 10, color: gw.live ? "var(--teal)" : "var(--t2)" }}>{gw.live ? "LIVE" : "RECONNECTING"}</span>
-          <span style={{ color: "var(--t2)", fontSize: 10, marginLeft: 12 }}>ITS 2026</span>
+          <span style={{ fontSize: 11, color: gw.live ? "var(--teal)" : "var(--t2)" }}>{gw.live ? "LIVE" : "RECONNECTING"}</span>
+          <span style={{ color: "var(--t2)", fontSize: 11, marginLeft: 12 }}>ITS 2026</span>
         </div>
       </nav>
       {tab === "holder" && <Holder gw={gw} toast={toast} />}
