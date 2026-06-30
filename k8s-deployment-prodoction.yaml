@@ -260,23 +260,23 @@ items:
     data:
       validator_1.pub: |
         -----BEGIN PUBLIC KEY-----
-        MCowBQYDK2VwAyEA/WdbM+2xT5v3tE1qk6x7W2x3+7j7X9x8x3+7j7X9x8w=
+        MCowBQYDK2VwAyEAIU0p48CTTkbIqA9q/3k6cmMHLL1SXXMFYrGFY5ugkv0=
         -----END PUBLIC KEY-----
       validator_2.pub: |
         -----BEGIN PUBLIC KEY-----
-        MCowBQYDK2VwAyEA+9x8x3+7j7X9x8x3+7j7X9x8x3+7j7X9x8x3+7j7X9w=
+        MCowBQYDK2VwAyEAL41pGQQkbhIShHSfYetBRbFuevNZiutc1aeV5VIh+Cc=
         -----END PUBLIC KEY-----
       validator_3.pub: |
         -----BEGIN PUBLIC KEY-----
-        MCowBQYDK2VwAyEA/WdbM+2xT5v3tE1qk6x7W2x3+7j7X9x8x3+7j7X9x8A=
+        MCowBQYDK2VwAyEAUEeVJEx+UPpHn5jkG+QzFjkloEPWHwBvz7WIwy9LmH0=
         -----END PUBLIC KEY-----
       validator_4.pub: |
         -----BEGIN PUBLIC KEY-----
-        MCowBQYDK2VwAyEA/WdbM+2xT5v3tE1qk6x7W2x3+7j7X9x8x3+7j7X9x8B=
+        MCowBQYDK2VwAyEA9LFdn/9APbGTx9GPKtCxYxRKpl82Y16/m8ksXTQNyrs=
         -----END PUBLIC KEY-----
       validator_5.pub: |
         -----BEGIN PUBLIC KEY-----
-        MCowBQYDK2VwAyEA/WdbM+2xT5v3tE1qk6x7W2x3+7j7X9x8x3+7j7X9x8C=
+        MCowBQYDK2VwAyEAY5ApIVug/etkjlaqofWZW5VPKCveduegB0nf2penO/k=
         -----END PUBLIC KEY-----
   # ConfigMap Schema (SQL)
   - apiVersion: v1
@@ -806,7 +806,7 @@ items:
         spec:
           containers:
             - name: governance-logic
-              image: dn06/ssi:governance-service-v2
+              image: dn06/ssi:governance-service-v4
               imagePullPolicy: IfNotPresent
               resources:
                 requests:
@@ -818,6 +818,13 @@ items:
               env:
                 - name: ISSUER_ADMIN_URL
                   value: "http://issuer-agent:8001"
+                - name: ACCUMULATOR_URL
+                  value: "http://accumulator-service:8080"
+                - name: ACCUMULATOR_GOVERNANCE_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: ssi-secrets
+                      key: GOVERNANCE_API_KEY
                 - name: REDIS_PASSWORD
                   valueFrom:
                     secretKeyRef:
@@ -832,6 +839,8 @@ items:
                       key: JWT_SECRET
                 - name: VALIDATOR_KEYS_PATH
                   value: "/etc/governance/keys"
+                - name: GOVERNANCE_THRESHOLD
+                  value: "3"
               ports: [{ containerPort: 3000 }]
               volumeMounts:
                 - name: keys-volume
@@ -878,7 +887,7 @@ items:
         spec:
           containers:
             - name: gateway-middleware
-              image: dn06/ssi:gateway-middleware-v4
+              image: dn06/ssi:gateway-middleware-v5
               imagePullPolicy: IfNotPresent
               resources:
                 requests:
@@ -982,6 +991,8 @@ items:
                 - "--preserve-exchange-records"
                 - "--webhook-url"
                 - "http://host.docker.internal:8888/webhooks"
+                - "--webhook-url"
+                - "http://127.0.0.1:4000/webhooks"
                 - "--log-level"
                 - "debug"
               env:
@@ -1418,7 +1429,7 @@ items:
         spec:
           containers:
             - name: accumulator
-              image: dn06/ssi:accumulator-service-v5
+              image: dn06/ssi:accumulator-service-v7
               imagePullPolicy: IfNotPresent
               ports:
                 - containerPort: 8080
@@ -1426,6 +1437,9 @@ items:
                 - name: API_KEYS
                   valueFrom:
                     secretKeyRef: { name: ssi-secrets, key: API_KEYS }
+                - name: GOVERNANCE_API_KEY
+                  valueFrom:
+                    secretKeyRef: { name: ssi-secrets, key: GOVERNANCE_API_KEY }
                 - name: REDIS_URL
                   value: "redis://redis-store:6379"
                 - name: REDIS_PASSWORD

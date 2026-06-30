@@ -67,15 +67,15 @@ ssi-production-kit/
 
 | Komponen Konseptual          | Teknologi / Implementasi   | Lokasi / Namespace                   | Port                      |
 | :--------------------------- | :------------------------- | :----------------------------------- | :------------------------ |
-| **VDR (Ledger)**             | Hyperledger Indy (4-Node)  | `ssi-network` (von-webserver)        | 8000 (Web), 9701-9708     |
-| **ZKP Accumulator**          | Fast API Accumulator       | `ssi-network/accumulator-service`    | 8080                      |
-| **Issuer Agent**             | ACA-Py (Government Issuer) | `ssi-network/issuer-agent`           | 8000 (CDTP), 8001 (Admin) |
-| **Verifier Agent**           | ACA-Py (Sidecar)           | `ssi-network/verification-gateway`   | 8020 (CDTP), 8021 (Admin) |
-| **Tamper Prevention**        | Governance Service         | `ssi-network/governance-service`     | 3000                      |
-| **Verification Logic**       | Verification Gateway       | `ssi-network/verification-gateway`   | 4000                      |
-| **Transparency Log**         | Rekor Server               | `ssi-network/rekor-server`           | 3000                      |
-| **Log Backend**              | Trillian Log Server        | `ssi-network/trillian-log-server`    | 8090 (HTTP), 8091 (gRPC)  |
-| **Immutable Storage**        | MySQL 8.0                  | `ssi-network/trillian-mysql`         | 3306                      |
+| **VDR (Ledger)**       | Hyperledger Indy (4-Node)  | `ssi-network` (von-webserver)      | 8000 (Web), 9701-9708     |
+| **ZKP Accumulator**    | Fast API Accumulator       | `ssi-network/accumulator-service`  | 8080                      |
+| **Issuer Agent**       | ACA-Py (Government Issuer) | `ssi-network/issuer-agent`         | 8000 (CDTP), 8001 (Admin) |
+| **Verifier Agent**     | ACA-Py (Sidecar)           | `ssi-network/verification-gateway` | 8020 (CDTP), 8021 (Admin) |
+| **Tamper Prevention**  | Governance Service         | `ssi-network/governance-service`   | 3000                      |
+| **Verification Logic** | Verification Gateway       | `ssi-network/verification-gateway` | 4000                      |
+| **Transparency Log**   | Rekor Server               | `ssi-network/rekor-server`         | 3000                      |
+| **Log Backend**        | Trillian Log Server        | `ssi-network/trillian-log-server`  | 8090 (HTTP), 8091 (gRPC)  |
+| **Immutable Storage**  | MySQL 8.0                  | `ssi-network/trillian-mysql`       | 3306                      |
 
 ## 🏗️ Cara Menjalankan (Setup Guide)
 
@@ -90,13 +90,17 @@ ssi-production-kit/
 1. **Build Local Images**:
 
    ```powershell
+   # Accumulator Service
+   cd src/accumulator-service
+   docker build -t dn06/ssi:accumulator-service-v7 .
+
    # Governance Service
-   cd src/governance-service
-   docker build -t dn06/ssi:governance-service-v1 .
+   cd ../governance-service
+   docker build -t dn06/ssi:governance-service-v4 .
 
    # Verification Gateway
    cd ../verification-gateway
-   docker build -t dn06/ssi:gateway-middleware-v1 .
+   docker build -t dn06/ssi:gateway-middleware-v5 .
    ```
 2. **Making Secrets Key**:
 
@@ -105,11 +109,15 @@ ssi-production-kit/
    ```
 
    Edit file k8s-secrets.yaml dengan keys baru (generate baru).
-   Contoh generate JWT Secret:
+   Generate nilai terpisah untuk `JWT_SECRET`, `GOVERNANCE_API_KEY`, dan
+   secret lainnya. Contoh:
 
    ```powershell
    openssl rand -base64 32
    ```
+
+   `GOVERNANCE_API_KEY` hanya diberikan kepada Governance Service dan
+   Accumulator Service. API key umum tidak dapat mengeksekusi revocation.
 
    Apply secrets:
 
@@ -148,6 +156,7 @@ python src/test_e2e.py
 ```
 
 Skrip ini akan secara otomatis:
+
 1. Mendaftarkan DID secara otomatis pada VON Network lokal.
 2. Memublikasikan Schema & Credential Definition.
 3. Membuat koneksi OOB DIDComm antara Issuer & simulasi Holder Agent.

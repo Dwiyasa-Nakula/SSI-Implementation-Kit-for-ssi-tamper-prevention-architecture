@@ -39,7 +39,7 @@ from typing import List, Dict, Optional
 # ── Config ────────────────────────────────────────────────────────────────────
 ACC_URL  = "http://localhost:8080"
 API_KEY  = "api-key"
-HDR      = {"x-api-key": API_KEY, "Content-Type": "application/json"}
+HDR      = {"/zWgZdpBePIBiBbxVftRw6HjIyMFFb/u1tkpYqzxUiY=": API_KEY, "Content-Type": "application/json"}
 HDR_OPEN = {"Content-Type": "application/json"}
 
 # ── Result ────────────────────────────────────────────────────────────────────

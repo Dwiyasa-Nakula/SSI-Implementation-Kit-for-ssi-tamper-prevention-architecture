@@ -61,6 +61,7 @@ _prover:      ZKPProver      = None
 _verifier:    ZKPVerifier    = None
 _detector:    FraudDetector  = None
 _redis        = None
+_processed_revocations = {}
 
 
 # ---------------------------------------------------------------------------
@@ -170,12 +171,58 @@ app.add_middleware(
 # ---------------------------------------------------------------------------
 
 _API_KEYS = set(os.getenv("API_KEYS", "dev-key-1").split(","))
+_GOVERNANCE_API_KEY = os.getenv(
+    "GOVERNANCE_API_KEY",
+    "dev-governance-key-1",
+)
 
 
 def require_api_key(x_api_key: str = Header(None)) -> str:
     if x_api_key not in _API_KEYS:
         raise HTTPException(status_code=401, detail="Invalid or missing API key")
     return x_api_key
+
+
+def require_governance_key(x_governance_key: str = Header(None)) -> str:
+    """
+    Revocation is a privileged governance operation. General service API keys
+    can add/read accumulator data but cannot remove an active credential.
+    """
+    if not secrets.compare_digest(
+        x_governance_key or "",
+        _GOVERNANCE_API_KEY,
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or missing governance key",
+        )
+    return x_governance_key
+
+
+def _load_processed_revocation(proposal_id: str):
+    cached = _processed_revocations.get(proposal_id)
+    if cached:
+        return cached
+    if _redis is None:
+        return None
+
+    raw = _redis.get(f"governance:revocation:{proposal_id}")
+    if not raw:
+        return None
+    if isinstance(raw, bytes):
+        raw = raw.decode("utf-8")
+    cached = json.loads(raw)
+    _processed_revocations[proposal_id] = cached
+    return cached
+
+
+def _save_processed_revocation(proposal_id: str, record: dict) -> None:
+    _processed_revocations[proposal_id] = record
+    if _redis is not None:
+        _redis.set(
+            f"governance:revocation:{proposal_id}",
+            json.dumps(record),
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -200,8 +247,10 @@ def get_accumulator_state():
     """
     return {
         "accumulator": str(_accumulator.A),
+        "active_accumulator": str(_accumulator.active_A),
         "epoch":        _accumulator.epoch,
         "member_count": len(_accumulator.members),
+        "revoked_count": len(_accumulator.revoked),
         "log_tail":     [
             {"epoch": e.epoch, "operation": e.operation, "timestamp": e.timestamp}
             for e in _accumulator.state_log[-5:]
@@ -228,13 +277,26 @@ def add_credential(
 @app.post("/accumulator/revoke", tags=["Accumulator"])
 def revoke_credential(
     req: RevokeCredentialRequest,
-    _: str = Depends(require_api_key),
+    _: str = Depends(require_governance_key),
 ):
     """
     Governance-approved revocation.
     Removes credential hash from active set and recomputes the accumulator.
     Logs an append-only REVOKE entry.
     """
+    previous = _load_processed_revocation(req.proposal_id)
+    if previous:
+        if previous["cred_hash"] != req.cred_hash:
+            raise HTTPException(
+                status_code=409,
+                detail="proposal_id is already bound to another credential",
+            )
+        return {
+            **previous["result"],
+            "idempotent_replay": True,
+            "proposal_id": req.proposal_id,
+        }
+
     fraud = _detector.check_rapid_revocation(req.issuer_id, req.cred_hash)
 
     result = _accumulator.revoke(req.cred_hash)
@@ -248,6 +310,11 @@ def revoke_credential(
             "message":  fraud.description,
         }
 
+    result["proposal_id"] = req.proposal_id
+    _save_processed_revocation(req.proposal_id, {
+        "cred_hash": req.cred_hash,
+        "result": dict(result),
+    })
     return result
 
 
@@ -277,7 +344,7 @@ def get_non_membership_witness(cred_hash: str):
     if w is None:
         raise HTTPException(
             status_code=409,
-            detail="Credential IS an active member — non-membership witness unavailable",
+            detail="Credential is revoked — non-membership witness unavailable",
         )
     return w
 
@@ -308,7 +375,7 @@ def create_non_membership_proof(req: CreateZKPProofRequest):
     if proof is None:
         raise HTTPException(
             status_code=409,
-            detail="Credential IS in the revoked set — proof of non-membership impossible",
+            detail="Credential is revoked — proof of non-membership impossible",
         )
 
     return {

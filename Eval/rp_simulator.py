@@ -30,6 +30,7 @@ import json
 import hashlib
 import secrets
 import requests
+import os
 from dataclasses import dataclass, asdict
 from typing import Optional, Dict, List
 
@@ -41,6 +42,10 @@ HOLDER_URL = "http://localhost:8031"
 VON_URL    = "http://localhost:9000"
 
 ACC_HDR  = {"x-api-key": "api-key", "Content-Type": "application/json"}
+GOV_EXEC_HDR = {
+    "x-governance-key": os.getenv("GOVERNANCE_API_KEY", "dev-governance-key-1"),
+    "Content-Type": "application/json",
+}
 VG_HDR   = {"x-api-key": "api-key", "Content-Type": "application/json"}
 JSON_HDR = {"Content-Type": "application/json"}
 
@@ -418,8 +423,12 @@ def scenario_revoked_credential():
     # Revoke
     status, _, lat = timed_post(
         f"{ACC_URL}/accumulator/revoke",
-        {"cred_hash": cred_h, "issuer_id": "gov-issuer"},
-        hdrs=ACC_HDR,
+        {
+            "cred_hash": cred_h,
+            "issuer_id": "gov-issuer",
+            "proposal_id": f"rp-simulator-{time.time_ns()}",
+        },
+        hdrs=GOV_EXEC_HDR,
     )
     log("revoked_cred", "REVOKE-OP",
         "PASS" if status == 200 else "FAIL", lat, "Credential revoked from accumulator")

@@ -106,11 +106,11 @@ ssi-production-kit/
 ```powershell
 # Governance Service
 cd src/governance-service
-docker build -t dn06/ssi:governance-service-v1 .
+docker build -t dn06/ssi:governance-service-v4 .
 
 # Verification Gateway
 cd ../verification-gateway
-docker build -t dn06/ssi:gateway-middleware-v1 .
+docker build -t dn06/ssi:gateway-middleware-v5 .
 ```
 
 #### Making secreat key

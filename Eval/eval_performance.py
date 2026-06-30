@@ -43,8 +43,12 @@ import tracemalloc
 # ── Config ────────────────────────────────────────────────────────────────────
 ACC_URL   = "http://localhost:8080"
 VG_URL    = "http://localhost:4000"
-API_KEY   = "api-key"
+API_KEY   = "/zWgZdpBePIBiBbxVftRw6HjIyMFFb/u1tkpYqzxUiY="
 HDR       = {"x-api-key": API_KEY, "Content-Type": "application/json"}
+GOV_HDR   = {
+    "x-governance-key": os.getenv("GOVERNANCE_API_KEY", "dev-governance-key-1"),
+    "Content-Type": "application/json",
+}
 HDR_OPEN  = {"Content-Type": "application/json"}
 N_WARMUP  = 10
 N_MEASURE = 100
@@ -196,7 +200,12 @@ def perf_02_revoke():
     def _():
         if idx[0] < len(added):
             _post(f"{ACC_URL}/accumulator/revoke",
-                  {"cred_hash": added[idx[0]], "issuer_id": "bench"})
+                  {
+                      "cred_hash": added[idx[0]],
+                      "issuer_id": "bench",
+                      "proposal_id": f"perf-02-{idx[0]}-{time.time_ns()}",
+                  },
+                  hdrs=GOV_HDR)
             idx[0] += 1
     bench("PERF-02", "Credential REVOKE from accumulator", _)
 

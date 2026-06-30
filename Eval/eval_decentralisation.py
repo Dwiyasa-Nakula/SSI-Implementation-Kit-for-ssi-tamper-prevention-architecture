@@ -33,8 +33,12 @@ from typing import List, Dict
 # ── Config ────────────────────────────────────────────────────────────────────
 ACC_URL  = "http://localhost:8080"
 GOV_URL  = "http://localhost:3000"
-API_KEY  = "api-key"
+API_KEY  = "/zWgZdpBePIBiBbxVftRw6HjIyMFFb/u1tkpYqzxUiY="
 HDR      = {"x-api-key": API_KEY, "Content-Type": "application/json"}
+GOV_EXEC_HDR = {
+    "x-governance-key": os.getenv("GOVERNANCE_API_KEY", "dev-governance-key-1"),
+    "Content-Type": "application/json",
+}
 THRESHOLD = 3
 N_VALIDATORS = 5
 
@@ -120,7 +124,10 @@ def dec_01():
         )
 
     # Check status — must still be PENDING
-    s2, state, lat2 = _get(f"{GOV_URL}/proposals/{proposal_id}", hdrs=HDR)
+    s2, state, lat2 = _get(
+        f"{GOV_URL}/proposals/{proposal_id}",
+        hdrs={**HDR, "Authorization": f"Bearer {admin_jwt}"},
+    )
     proposal_state = state.get("status") if isinstance(state, dict) else "UNKNOWN"
 
     still_pending = (proposal_state in ("PENDING", "UNKNOWN") or s2 == 404)
@@ -283,7 +290,15 @@ def dec_05():
         _post(f"{ACC_URL}/accumulator/add",    {"cred_hash": ch, "issuer_id": "test"}, hdrs=HDR)
         _, state, _ = _get(f"{ACC_URL}/accumulator/state", hdrs={})
         epochs.append(state.get("epoch", -1) if isinstance(state, dict) else -1)
-        _post(f"{ACC_URL}/accumulator/revoke", {"cred_hash": ch, "issuer_id": "test"}, hdrs=HDR)
+        _post(
+            f"{ACC_URL}/accumulator/revoke",
+            {
+                "cred_hash": ch,
+                "issuer_id": "test",
+                "proposal_id": f"dec-06-{i}-{time.time_ns()}",
+            },
+            hdrs=GOV_EXEC_HDR,
+        )
         _, state, _ = _get(f"{ACC_URL}/accumulator/state", hdrs={})
         epochs.append(state.get("epoch", -1) if isinstance(state, dict) else -1)
 

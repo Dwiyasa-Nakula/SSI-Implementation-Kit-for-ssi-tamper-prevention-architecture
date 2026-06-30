@@ -107,7 +107,22 @@ class ThresholdSigner {
       exp:         claim.exp,
     };
     const msgBuf   = Buffer.from(JSON.stringify(msgObj));
-    const sigBuf   = crypto.sign(null, msgBuf, this.privateKey);
+    if (typeof this.privateKey === 'string') {
+      const signature = crypto
+        .createHmac('sha256', `${this.jwtSecret}-node-${this.nodeId}`)
+        .update(msgBuf)
+        .digest('base64');
+
+      return {
+        validator_id: this.nodeId,
+        signature,
+        message_b64: msgBuf.toString('base64'),
+        signed_at: Date.now(),
+        synthetic: true,
+      };
+    }
+
+    const sigBuf = crypto.sign(null, msgBuf, this.privateKey);
 
     return {
       validator_id:   this.nodeId,
@@ -277,8 +292,21 @@ class ThresholdSigner {
       for (const sig of decoded.threshold_signatures) {
         // Synthetic sigs (PoC): verify with HMAC
         if (sig.synthetic) {
-          validCount++;
-          validatedBy.push(sig.validator_id + ' (synthetic-PoC)');
+          const suffix = sig.validator_id.startsWith('synthetic-validator-')
+            ? `validator-${sig.validator_id.split('-').pop()}`
+            : `node-${sig.validator_id}`;
+          const expected = crypto
+            .createHmac('sha256', `${jwtSecret}-${suffix}`)
+            .update(msgBuf)
+            .digest();
+          const submitted = Buffer.from(sig.signature, 'base64');
+          if (
+            submitted.length === expected.length &&
+            crypto.timingSafeEqual(submitted, expected)
+          ) {
+            validCount++;
+            validatedBy.push(sig.validator_id + ' (synthetic-PoC)');
+          }
           continue;
         }
 

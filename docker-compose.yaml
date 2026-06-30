@@ -1,0 +1,397 @@
+# SSI Architecture — Local Development (Docker Compose)
+# ========================================================
+# Runs the full SSI stack on a single machine without Kubernetes.
+# Designed for thesis PoC reproduction and examiner review.
+#
+# Services:
+#   von-network   — Local Hyperledger Indy ledger (4 nodes + web UI)
+#   wallet-db     — PostgreSQL for ACA-Py wallet storage
+#   redis         — State management (rate-limiting, governance quorum, replay detection)
+#   trillian-db   — MySQL for Merkle-tree (transparency log)
+#   trillian-log-server  — Trillian log server
+#   trillian-log-signer  — Trillian log signer
+#   rekor-server  — Transparency log HTTP API
+#   accumulator   — Cryptographic accumulator + ZKP + fraud detection
+#   governance    — k-of-n threshold governance service
+#   issuer        — ACA-Py government issuer agent
+#   holder        — ACA-Py holder agent (for E2E testing)
+#   gateway       — Verification gateway (threshold signing + audit)
+#
+# Usage:
+#   cp .env.example .env        # copy and edit secrets
+#   docker compose up --build   # first run (builds custom images)
+#   docker compose up           # subsequent runs
+#
+#   Access points:
+#     Indy Web UI   http://localhost:9000
+#     Accumulator   http://localhost:8080/docs   (Swagger UI)
+#     Governance    http://localhost:3000
+#     Gateway       http://localhost:4000
+#     Issuer Admin  http://localhost:8001
+#     Holder Admin  http://localhost:8031
+#
+# Run tests:
+#   python src/test_accumulator.py
+#   python src/rp_simulator.py
+#   python src/eval_security.py
+#   python src/eval_privacy.py
+#   python src/eval_decentralisation.py
+#   python src/eval_performance.py
+#   python src/eval_compliance.py
+#   python src/generate_report.py
+
+version: "3.9"
+
+# ── Shared network ────────────────────────────────────────────────────────────
+networks:
+  ssi-net:
+    driver: bridge
+
+# ── Named volumes ─────────────────────────────────────────────────────────────
+volumes:
+  wallet-db-data:
+  trillian-db-data:
+  acc-params:
+
+# ── Reusable health-check snippet ─────────────────────────────────────────────
+x-healthcheck-http: &hc-http
+  interval: 10s
+  timeout: 5s
+  retries: 10
+  start_period: 15s
+
+services:
+
+  # ── 1. Local Indy Ledger (VON-Network) ─────────────────────────────────────
+  # 4-node Hyperledger Indy network for DID resolution and credential definitions.
+  # NOTE: von-network does not have a pre-built image on Docker Hub — it must
+  # be cloned and built locally.
+  #
+  #   git clone https://github.com/bcgov/von-network.git ../von-network
+  #   cd ../von-network && ./manage build
+  #
+  # Then uncomment this service OR run it separately:
+  #
+  # von-network:
+  #   image: von-network-base          # built by ./manage build
+  #   command: "bash -c './scripts/start_nodes.sh'"
+  #   ports: ["9000:9000","9701:9701","9702:9702","9703:9703","9704:9704"]
+  #   networks: [ssi-net]
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:9000"]
+  #     <<: *hc-http
+  #
+  # For quick start without rebuilding von-network, run it separately:
+  #   cd ../von-network && ./manage start --logs
+  # and set INDY_GENESIS_URL=http://host.docker.internal:9000/genesis below.
+
+  # ── 2. PostgreSQL (ACA-Py wallet storage) ──────────────────────────────────
+  wallet-db:
+    image: postgres:15.4-alpine
+    environment:
+      POSTGRES_USER:     indy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB:       wallets
+    volumes:
+      - wallet-db-data:/var/lib/postgresql/data
+    networks: [ssi-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U indy -d wallets"]
+      <<: *hc-http
+
+  # ── 3. Redis ────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7.0.11-alpine
+    command: redis-server --requirepass ${REDIS_PASSWORD}
+    networks: [ssi-net]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      <<: *hc-http
+
+  # ── 4. MySQL (Trillian backend) ─────────────────────────────────────────────
+  trillian-db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE:      test
+    volumes:
+      - trillian-db-data:/var/lib/mysql
+    networks: [ssi-net]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost",
+             "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      <<: *hc-http
+
+  # ── 5. Trillian Log Server ──────────────────────────────────────────────────
+  trillian-log-server:
+    image: ghcr.io/sigstore/rekor/trillian_log_server:v1.3.4
+    command:
+      - /ko-app/trillian_log_server
+      - --http_endpoint=0.0.0.0:8090
+      - --rpc_endpoint=0.0.0.0:8091
+      - --storage_system=mysql
+      - --mysql_uri=root:${MYSQL_ROOT_PASSWORD}@tcp(trillian-db:3306)/test
+      - --alsologtostderr
+    depends_on:
+      trillian-db: { condition: service_healthy }
+    networks: [ssi-net]
+
+  # ── 6. Trillian Log Signer ──────────────────────────────────────────────────
+  trillian-log-signer:
+    image: ghcr.io/sigstore/rekor/trillian_log_signer:v1.3.4
+    command:
+      - /ko-app/trillian_log_signer
+      - --http_endpoint=0.0.0.0:8090
+      - --rpc_endpoint=0.0.0.0:8091
+      - --storage_system=mysql
+      - --mysql_uri=root:${MYSQL_ROOT_PASSWORD}@tcp(trillian-db:3306)/test
+      - --sequencer_interval=1s
+      - --batch_size=50
+      - --force_master
+      - --alsologtostderr
+    depends_on:
+      trillian-db: { condition: service_healthy }
+    networks: [ssi-net]
+
+  # ── 7. Rekor (Transparency Log API) ─────────────────────────────────────────
+  rekor-server:
+    image: gcr.io/projectsigstore/rekor-server:v1.3.0
+    command:
+      - rekor-server
+      - serve
+      - --trillian_log_server.address=trillian-log-server:8091
+      - --trillian_log_server.tlog_id=3847170233833341573
+      - --log_type=dev
+    depends_on: [trillian-log-server, trillian-log-signer]
+    networks: [ssi-net]
+    ports: ["3100:3000"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/v1/log"]
+      <<: *hc-http
+
+  # ── 8. Accumulator Service ──────────────────────────────────────────────────
+  accumulator:
+    build:
+      context: ./src/accumulator-service
+      dockerfile: Dockerfile
+    image: dn06/ssi:accumulator-service-v7
+    environment:
+      API_KEYS:       ${API_KEYS}
+      GOVERNANCE_API_KEY: ${GOVERNANCE_API_KEY:-dev-governance-key-1}
+      REDIS_URL:      redis://redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      PARAMS_FILE:    /data/acc_params.json
+      RSA_KEY_BITS:   "1024"   # Change to 2048 for production
+      ADMIN_TOKEN:    ${JWT_SECRET}
+    volumes:
+      - acc-params:/data
+    depends_on:
+      redis: { condition: service_healthy }
+    networks: [ssi-net]
+    ports: ["8080:8080"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      <<: *hc-http
+    restart: unless-stopped
+
+  # ── 9. Governance Service ───────────────────────────────────────────────────
+  governance:
+    build:
+      context: ./src/governance-service
+      dockerfile: Dockerfile
+    image: dn06/ssi:governance-service-v4
+    environment:
+      ISSUER_ADMIN_URL: http://issuer:8001
+      ACCUMULATOR_URL:  http://accumulator:8080
+      ACCUMULATOR_GOVERNANCE_KEY: ${GOVERNANCE_API_KEY:-dev-governance-key-1}
+      REDIS_URL:        redis://redis:6379
+      REDIS_PASSWORD:   ${REDIS_PASSWORD}
+      JWT_SECRET:       ${JWT_SECRET}
+      VALIDATOR_KEYS_PATH: /etc/governance/keys
+      GOVERNANCE_THRESHOLD: "3"
+    volumes:
+      - ./src/governance-service/keys:/etc/governance/keys:ro
+    depends_on:
+      redis: { condition: service_healthy }
+    networks: [ssi-net]
+    ports: ["3000:3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      <<: *hc-http
+    restart: unless-stopped
+
+  # ── 10. Issuer Agent (ACA-Py) ───────────────────────────────────────────────
+  issuer:
+    image: bcgovimages/aries-cloudagent:py3.12_1.0.0
+    environment:
+      WALLET_KEY:   ${WALLET_KEY}
+      WALLET_CREDS: ${WALLET_CREDS}
+    depends_on:
+      wallet-db: { condition: service_healthy }
+    networks: [ssi-net]
+    ports:
+      - "8000:8000"   # DIDComm
+      - "8001:8001"   # Admin API
+    entrypoint: []
+    command:
+      - aca-py
+      - start
+      - --label
+      - "Government Issuer"
+      - --inbound-transport
+      - http
+      - 0.0.0.0
+      - "8000"
+      - --outbound-transport
+      - http
+      - --endpoint
+      - http://issuer:8000
+      - --admin
+      - 0.0.0.0
+      - "8001"
+      - --admin-insecure-mode
+      - --wallet-type
+      - askar
+      - --wallet-name
+      - issuer_wallet
+      - --wallet-key
+      - ${WALLET_KEY}
+      - --wallet-storage-type
+      - postgres
+      - --wallet-storage-config
+      - '{"url":"wallet-db:5432","max_connections":10}'
+      - --wallet-storage-creds
+      - ${WALLET_CREDS}
+      - --genesis-url
+      - ${INDY_GENESIS_URL:-http://host.docker.internal:9000/genesis}
+      - --auto-provision
+      - --auto-accept-invites
+      - --auto-accept-requests
+      - --auto-ping-connection
+      - --log-level
+      - info
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/status"]
+      <<: *hc-http
+    restart: unless-stopped
+
+  # ── 11. Holder Agent (ACA-Py — for E2E testing) ─────────────────────────────
+  holder:
+    image: bcgovimages/aries-cloudagent:py3.12_1.0.0
+    networks: [ssi-net]
+    ports:
+      - "8030:8030"
+      - "8031:8031"
+    entrypoint: []
+    command:
+      - aca-py
+      - start
+      - --label
+      - "Mobile Wallet (Holder)"
+      - --inbound-transport
+      - http
+      - 0.0.0.0
+      - "8030"
+      - --outbound-transport
+      - http
+      - --endpoint
+      - http://holder:8030
+      - --admin
+      - 0.0.0.0
+      - "8031"
+      - --admin-insecure-mode
+      - --wallet-type
+      - askar
+      - --wallet-name
+      - holder_wallet
+      - --wallet-key
+      - holder_dev_key
+      - --genesis-url
+      - ${INDY_GENESIS_URL:-http://host.docker.internal:9000/genesis}
+      - --auto-provision
+      - --auto-accept-invites
+      - --auto-accept-requests
+      - --auto-ping-connection
+      - --log-level
+      - info
+    depends_on:
+      issuer: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8031/status"]
+      <<: *hc-http
+    restart: unless-stopped
+
+  # ── 12. Verification Gateway ─────────────────────────────────────────────────
+  gateway:
+    build:
+      context: ./src/verification-gateway
+      dockerfile: Dockerfile
+    image: dn06/ssi:gateway-middleware-v5
+    environment:
+      AGENT_ADMIN_URL:  http://gateway-verifier:8021
+      TRILLIAN_LOG_URL: http://rekor-server:3000
+      ACCUMULATOR_URL:  http://accumulator:8080
+      GOVERNANCE_URL:   http://governance:3000
+      REDIS_URL:        redis://redis:6379
+      REDIS_PASSWORD:   ${REDIS_PASSWORD}
+      JWT_SECRET:       ${JWT_SECRET}
+      WEBHOOK_SECRET:   ${WEBHOOK_SECRET}
+      API_KEYS:         ${API_KEYS}
+      VG_THRESHOLD:     "3"
+      NODE_ID:          "vg-node-compose-1"
+    depends_on:
+      redis:       { condition: service_healthy }
+      accumulator: { condition: service_healthy }
+    networks: [ssi-net]
+    ports: ["4000:4000"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4000/health"]
+      <<: *hc-http
+    restart: unless-stopped
+
+  # ── 13. Gateway Verifier Agent (ACA-Py sidecar) ──────────────────────────────
+  gateway-verifier:
+    image: bcgovimages/aries-cloudagent:py3.12_1.0.0
+    networks: [ssi-net]
+    depends_on:
+      wallet-db: { condition: service_healthy }
+    entrypoint: []
+    command:
+      - aca-py
+      - start
+      - --label
+      - "Verification Gateway Agent"
+      - --inbound-transport
+      - http
+      - 0.0.0.0
+      - "8020"
+      - --outbound-transport
+      - http
+      - --endpoint
+      - http://gateway-verifier:8020
+      - --admin
+      - 0.0.0.0
+      - "8021"
+      - --admin-insecure-mode
+      - --wallet-type
+      - askar
+      - --wallet-name
+      - verifier_wallet
+      - --wallet-key
+      - ${WALLET_KEY}
+      - --wallet-storage-type
+      - postgres
+      - --wallet-storage-config
+      - '{"url":"wallet-db:5432","max_connections":10}'
+      - --wallet-storage-creds
+      - ${WALLET_CREDS}
+      - --genesis-url
+      - ${INDY_GENESIS_URL:-http://host.docker.internal:9000/genesis}
+      - --auto-provision
+      - --auto-accept-invites
+      - --auto-accept-requests
+      - --auto-ping-connection
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8021/status"]
+      <<: *hc-http
+    restart: unless-stopped

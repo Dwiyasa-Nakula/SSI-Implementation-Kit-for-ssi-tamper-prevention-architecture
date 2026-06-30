@@ -63,6 +63,16 @@ const signer = new ThresholdSigner({
   governanceUrl: GOVERNANCE_URL,
   jwtSecret:     JWT_SECRET,
 });
+
+// Ephemeral PoC audit signer. Rekor hashedrekord entries require a valid
+// X.509-compatible signature and public key; placeholder values are rejected.
+const auditKeyPair = crypto.generateKeyPairSync('ec', {
+  namedCurve: 'prime256v1',
+});
+const auditPublicKeyPem = auditKeyPair.publicKey.export({
+  type: 'spki',
+  format: 'pem',
+});
  
 // ---------------------------------------------------------------------------
 // Redis client
@@ -128,8 +138,10 @@ async function verifyAccumulatorZKP(proof, nonce, presentationId) {
     return resp.data;
   } catch (err) {
     console.warn(`[Accumulator] ZKP check failed: ${err.message}`);
-    // Fail open in PoC (log warning); fail closed in production
-    return { valid: true, warning: 'Accumulator service unreachable — skipped ZKP check' };
+    return {
+      valid: false,
+      error: 'Accumulator service unavailable or rejected the proof',
+    };
   }
 }
  
@@ -150,23 +162,45 @@ async function getAccumulatorEpoch() {
 // ---------------------------------------------------------------------------
  
 async function appendAuditLog(exchangeId, proofData) {
-  const leaf = Buffer.from(JSON.stringify({
+  const auditRecord = Buffer.from(JSON.stringify({
     timestamp:  new Date().toISOString(),
     exchangeId,
     result:     'VALID',
     hash:       crypto.createHash('sha256').update(JSON.stringify(proofData)).digest('hex'),
-  })).toString('base64');
+  }));
+  const artifactHash = crypto
+    .createHash('sha256')
+    .update(auditRecord)
+    .digest('hex');
+  const signature = crypto
+    .sign('sha256', auditRecord, auditKeyPair.privateKey)
+    .toString('base64');
  
   try {
-    await axios.post(`${TRILLIAN_URL}/api/v1/log/entries`, {
+    const response = await axios.post(`${TRILLIAN_URL}/api/v1/log/entries`, {
       kind:       'hashedrekord',
       apiVersion: '0.0.1',
       spec: {
-        signature: { content: leaf, publicKey: { content: 'placeholder_pub_key' } },
+        signature: {
+          content: signature,
+          publicKey: {
+            content: Buffer.from(auditPublicKeyPem).toString('base64'),
+          },
+        },
+        data: {
+          hash: {
+            algorithm: 'sha256',
+            value: artifactHash,
+          },
+        },
       },
     });
+    console.log(`[Audit] Rekor entry appended for exchange ${exchangeId}`);
+    return response.data;
   } catch (e) {
-    console.error(`[Audit] Rekor append failed: ${e.message}`);
+    const detail = e.response?.data || e.message;
+    console.error(`[Audit] Rekor append failed: ${JSON.stringify(detail)}`);
+    throw e;
   }
 }
  
@@ -246,6 +280,10 @@ async function startServer() {
     authMiddleware,
     requireVerifierRole,
     [
+      body('connection_id')
+        .isString()
+        .notEmpty()
+        .withMessage('connection_id is required'),
       body('proof_request_data').exists().isObject().withMessage('proof_request_data is required and must be an object'),
     ],
     async (req, res, next) => {
@@ -350,20 +388,47 @@ async function startServer() {
       const { state, verified } = req.body;
       const presentation_exchange_id = req.body.pres_ex_id || req.body.presentation_exchange_id;
  
-      if (state === 'verified' && (verified === 'true' || verified === true)) {
+      const verificationSucceeded =
+        ['verified', 'done'].includes(state) &&
+        (verified === 'true' || verified === true);
+
+      if (verificationSucceeded && presentation_exchange_id) {
         const sessionRaw = await redisClient.get(`session:${presentation_exchange_id}`);
- 
-        // Fire-and-forget: log + issue threshold token
-        handleSuccessfulVerification(presentation_exchange_id, req.body).catch(console.error);
- 
-        if (sessionRaw) {
-          const session = JSON.parse(sessionRaw);
-          session.status = 'VERIFIED_AND_LOGGED';
-          await redisClient.set(
-            `session:${presentation_exchange_id}`,
-            JSON.stringify(session),
-            { EX: 3600 }
+        const existingToken = await redisClient.get(
+          `vtoken:${presentation_exchange_id}`
+        );
+        if (existingToken) {
+          return res.status(200).send();
+        }
+
+        const processingKey = `verification-processing:${presentation_exchange_id}`;
+        const acquired = await redisClient.set(
+          processingKey,
+          NODE_ID,
+          { NX: true, EX: 60 }
+        );
+        if (!acquired) {
+          return res.status(202).send();
+        }
+
+        try {
+          await handleSuccessfulVerification(
+            presentation_exchange_id,
+            req.body
           );
+
+          if (sessionRaw) {
+            const session = JSON.parse(sessionRaw);
+            session.status = 'VERIFIED_AND_LOGGED';
+            await redisClient.set(
+              `session:${presentation_exchange_id}`,
+              JSON.stringify(session),
+              { EX: 3600 }
+            );
+          }
+        } catch (error) {
+          await redisClient.del(processingKey);
+          throw error;
         }
       }
  
@@ -377,7 +442,15 @@ async function startServer() {
   // ── Error handler ─────────────────────────────────────────────────────────
   app.use((err, req, res, _next) => {
     console.error('[Error]', err);
-    res.status(500).json({ error: 'Internal Server Error' });
+    const status = Number.isInteger(err.response?.status)
+      ? err.response.status
+      : 500;
+    const detail =
+      err.response?.data?.detail ||
+      err.response?.data?.error ||
+      err.message ||
+      'Internal Server Error';
+    res.status(status).json({ error: detail });
   });
  
   // ── Listen ────────────────────────────────────────────────────────────────

@@ -25,14 +25,17 @@ items:
         spec:
           containers:
             - name: accumulator
-              image: dn06/ssi:accumulator-service-v2
-              imagePullPolicy: IfNotPresent
+              image: dn06/ssi:accumulator-service-v6
+              imagePullPolicy: Always
               ports:
                 - containerPort: 8080
               env:
                 - name: API_KEYS
                   valueFrom:
                     secretKeyRef: { name: ssi-secrets, key: API_KEYS }
+                - name: GOVERNANCE_API_KEY
+                  valueFrom:
+                    secretKeyRef: { name: ssi-secrets, key: GOVERNANCE_API_KEY }
                 - name: REDIS_URL
                   value: "redis://redis-store:6379"
                 - name: REDIS_PASSWORD

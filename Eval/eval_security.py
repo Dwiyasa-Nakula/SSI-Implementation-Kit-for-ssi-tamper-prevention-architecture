@@ -34,9 +34,13 @@ from typing import List
 ACC_URL  = "http://localhost:8080"
 GOV_URL  = "http://localhost:3000"
 VG_URL   = "http://localhost:4000"
-API_KEY  = "api-key"
+API_KEY  = "/zWgZdpBePIBiBbxVftRw6HjIyMFFb/u1tkpYqzxUiY="
 HDR      = {"x-api-key": API_KEY, "Content-Type": "application/json"}
 HDR_OPEN = {"Content-Type": "application/json"}
+GOV_HDR  = {
+    "x-governance-key": os.getenv("GOVERNANCE_API_KEY", "dev-governance-key-1"),
+    "Content-Type": "application/json",
+}
 
 # ── Dataclass ─────────────────────────────────────────────────────────────────
 @dataclass
@@ -283,7 +287,15 @@ def atk_05():
     for i in range(REVOKE_COUNT):
         h = cred_hash(f"wipe-atk05-{i}-{time.time()}")
         _post(f"{ACC_URL}/accumulator/add",    {"cred_hash": h, "issuer_id": attacker_issuer}, hdrs=HDR)
-        _post(f"{ACC_URL}/accumulator/revoke", {"cred_hash": h, "issuer_id": attacker_issuer}, hdrs=HDR)
+        _post(
+            f"{ACC_URL}/accumulator/revoke",
+            {
+                "cred_hash": h,
+                "issuer_id": attacker_issuer,
+                "proposal_id": f"atk-05-{i}-{time.time_ns()}",
+            },
+            hdrs=GOV_HDR,
+        )
         time.sleep(0.05)
 
     # Check fraud alerts
@@ -396,8 +408,12 @@ def atk_08():
     ghost = cred_hash(f"ghost-never-added-{time.time()}")
     s, _, lat = _post(
         f"{ACC_URL}/accumulator/revoke",
-        {"cred_hash": ghost, "issuer_id": "issuer"},
-        hdrs=HDR,
+        {
+            "cred_hash": ghost,
+            "issuer_id": "issuer",
+            "proposal_id": f"atk-08-{time.time_ns()}",
+        },
+        hdrs=GOV_HDR,
     )
     mitigated = (s == 404)
     record(AttackResult(

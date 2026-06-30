@@ -1,16 +1,49 @@
-# React + Vite
+# SSI Dashboard
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React dashboard and FastAPI Backend-for-Frontend for the SSI proof-of-concept.
 
-Currently, two official plugins are available:
+## Backend
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+From the `Frontend` directory:
 
-## React Compiler
+```powershell
+pip install -r ssi-dashboard/requirements.txt
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+# Must match JWT_SECRET in the deployed ssi-secrets Secret.
+$env:GOV_JWT_SECRET="<JWT_SECRET>"
 
-## Expanding the ESLint configuration
+# PoC-only validator simulator. Disable for production.
+$env:ENABLE_DEV_VALIDATOR_SIGNING="true"
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+uvicorn src.ssi_gateway:app --host 0.0.0.0 --port 8888 --reload
+```
+
+The backend expects the service port-forwards documented in
+`../DEMO_GUIDE.md`.
+
+## Frontend
+
+From `Frontend/ssi-dashboard`:
+
+```powershell
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`.
+
+## Governance Revocation
+
+`Propose Revoke` creates an idempotent governance proposal. The accumulator is
+unchanged until three unique Ed25519 validator approvals are accepted.
+
+The V1–V5 controls are a local simulator backed by the development keys in the
+repository root. They demonstrate the 3-of-5 flow but are not a production key
+management design.
+
+Run the integration check after the services are ready:
+
+```powershell
+$env:GOV_JWT_SECRET="<JWT_SECRET>"
+python ..\..\test\test_governance_uat.py
+```

@@ -223,8 +223,14 @@ def issue_credential(issuer_conn_id, holder_conn_id, cred_def_id):
     time.sleep(2)
     
     # Issuer issues credential
-    issuer_records = api_get(f"{ISSUER_URL}/issue-credential-2.0/records?connection_id={issuer_conn_id}").get('results', [])
-    issuer_record = next((r for r in issuer_records if r.get('cred_ex_record', {}).get('state') == 'request-received'), None)
+    issuer_record = None
+    for attempt in range(10):
+        issuer_records = api_get(f"{ISSUER_URL}/issue-credential-2.0/records?connection_id={issuer_conn_id}").get('results', [])
+        issuer_record = next((r for r in issuer_records if r.get('cred_ex_record', {}).get('state') == 'request-received'), None)
+        if issuer_record:
+            break
+        print(f"Waiting for Issuer to receive credential request (attempt {attempt+1}/10)...")
+        time.sleep(2)
     
     if not issuer_record:
         print(Fore.RED + "[FAIL] Issuer did not receive credential request.")
@@ -234,7 +240,20 @@ def issue_credential(issuer_conn_id, holder_conn_id, cred_def_id):
         "comment": "Here is your credential"
     })
     
-    time.sleep(2)
+    # Wait for Holder to receive the credential
+    holder_received = False
+    for attempt in range(10):
+        holder_records = api_get(f"{HOLDER_URL}/issue-credential-2.0/records?connection_id={holder_conn_id}").get('results', [])
+        holder_record = next((r for r in holder_records if r.get('cred_ex_record', {}).get('cred_ex_id') == cred_ex_id), None)
+        if holder_record and holder_record.get('cred_ex_record', {}).get('state') == 'credential-received':
+            holder_received = True
+            break
+        print(f"Waiting for Holder to receive credential (attempt {attempt+1}/10)...")
+        time.sleep(2)
+        
+    if not holder_received:
+        print(Fore.RED + "[FAIL] Holder did not receive credential.")
+        sys.exit(1)
     
     # Holder stores credential
     api_post(f"{HOLDER_URL}/issue-credential-2.0/records/{cred_ex_id}/store")

@@ -717,7 +717,7 @@ items:
         spec:
           containers:
             - name: governance-logic
-              image: dn06/ssi:governance-service-v2
+              image: dn06/ssi:governance-service-v4
               imagePullPolicy: IfNotPresent
               resources:
                 requests:
@@ -789,7 +789,7 @@ items:
         spec:
           containers:
             - name: gateway-middleware
-              image: dn06/ssi:gateway-middleware-v4
+              image: dn06/ssi:gateway-middleware-v5
               imagePullPolicy: IfNotPresent
               resources:
                 requests:
@@ -1267,7 +1267,7 @@ items:
         spec:
           containers:
             - name: accumulator
-              image: dn06/ssi:accumulator-service-v5
+              image: dn06/ssi:accumulator-service-v7
               imagePullPolicy: IfNotPresent
               ports:
                 - containerPort: 8080

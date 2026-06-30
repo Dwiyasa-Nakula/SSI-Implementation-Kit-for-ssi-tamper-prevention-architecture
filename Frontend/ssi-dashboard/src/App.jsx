@@ -615,10 +615,26 @@ function IssuerIssue({ toast, gw }) {
   );
 }
 function IssuerRecords({ toast, gw }) {
-  const [issued, setIssued] = useState([]); const [busy, setBusy] = useState({});
-  const reload = async () => { try { setIssued((await get("/issuer/issued")).results || []); } catch { } };
+  const [issued, setIssued] = useState([]); const [proposals, setProposals] = useState([]); const [busy, setBusy] = useState({});
+  const reload = async () => {
+    try { setIssued((await get("/issuer/issued")).results || []); } catch { }
+    try { setProposals((await get("/governance/proposals")).proposals || []); } catch { }
+  };
   useEffect(() => { reload(); }, []);
   useEffect(() => gw.on("credential_issued", () => setTimeout(reload, 2000)), []);
+  useEffect(() => gw.on("governance_proposal", () => setTimeout(reload, 300)), []);
+  useEffect(() => gw.on("governance_update", () => setTimeout(reload, 300)), []);
+  useEffect(() => gw.on("revocation_update", () => setTimeout(reload, 500)), []);
+  const approve = async (proposalId, validatorId) => {
+    const key = `${proposalId}:${validatorId}`;
+    setBusy(p => ({ ...p, [key]: true }));
+    try {
+      const d = await post(`/governance/proposals/${proposalId}/approve`, { validator_id: validatorId });
+      toast.add(d.status === "EXECUTED" ? "Quorum reached — credential revoked" : `${validatorId} approved (${d.approvals.length}/${d.threshold})`, d.status === "EXECUTED" ? "warn" : undefined);
+      await reload();
+    } catch (e) { toast.add(e.message, "err"); }
+    setBusy(p => ({ ...p, [key]: false }));
+  };
   return (
     <>
       <div className="pt">Issued Records</div><div className="ps">Revoke requires 3-of-5 governance votes.</div>
@@ -628,11 +644,37 @@ function IssuerRecords({ toast, gw }) {
             {issued.length === 0 && <tr><td colSpan={5} style={{ textAlign: "center", color: "var(--t2)", padding: 20 }}>No records</td></tr>}
             {issued.map((row, i) => {
               const r = row.cred_ex_record || row; const id = r.cred_ex_id || String(i); const cdId = (r.by_format?.cred_offer?.indy?.cred_def_id || r.cred_def_id || "—").split(":").slice(-2).join(":");
+              const proposal = proposals.find(p => p.payload?.cred_ex_id === id);
               return <tr key={id}><td className="mono trunc" style={{ fontSize: 10, maxWidth: 130 }}>{id.slice(0, 18)}…</td><td style={{ fontSize: 10 }}>{r.connection_id?.slice(0, 14) || "—"}</td><td style={{ fontSize: 10 }}>{cdId}</td><td><span className={`badge ${r.state === "credential_acked" || r.state === "done" ? "bg" : r.state === "abandoned" ? "br" : "ba"}`}>{r.state}</span></td>
-                <td>{(r.state === "credential_acked" || r.state === "done") && <button className="btn btn-d btn-sm" onClick={async () => { setBusy(p => ({ ...p, [id]: true })); try { await post("/issuer/revoke", { cred_ex_id: id }); toast.add("Revocation submitted", "warn"); setTimeout(reload, 1500); } catch (e) { toast.add(e.message, "err"); } setBusy(p => ({ ...p, [id]: false })); }} disabled={busy[id]}>{busy[id] ? <Sp /> : "Revoke"}</button>}</td></tr>;
+                <td>{(r.state === "credential_acked" || r.state === "done") && (proposal ? <span className={`badge ${proposal.status === "EXECUTED" ? "br" : proposal.status === "EXECUTION_FAILED" ? "br" : "ba"}`}>{proposal.status}</span> : <button className="btn btn-d btn-sm" onClick={async () => { setBusy(p => ({ ...p, [id]: true })); try { const d = await post("/issuer/revoke", { cred_ex_id: id }); toast.add(`Proposal ${d.id.slice(0, 8)} created — awaiting votes`, "warn"); await reload(); } catch (e) { toast.add(e.message, "err"); } setBusy(p => ({ ...p, [id]: false })); }} disabled={busy[id]}>{busy[id] ? <Sp /> : "Propose Revoke"}</button>)}</td></tr>;
             })}
           </tbody></table>
       </div></div>
+      <div className="card">
+        <div className="ch"><span className="ct">Governance Proposals</span><span className="badge ba">3 OF 5</span></div>
+        <div className="cb" style={{ padding: 0 }}>
+          <table className="tbl"><thead><tr><th>Proposal</th><th>Credential</th><th>Status</th><th>Votes</th><th>Validator simulator</th></tr></thead>
+            <tbody>
+              {proposals.length === 0 && <tr><td colSpan={5} style={{ textAlign: "center", color: "var(--t2)", padding: 20 }}>No proposals</td></tr>}
+              {proposals.map(p => <tr key={p.id}>
+                <td className="mono" style={{ fontSize: 10 }}>{p.id.slice(0, 10)}…</td>
+                <td className="mono" style={{ fontSize: 10 }}>{p.payload?.cred_ex_id?.slice(0, 12) || p.payload?.cred_hash?.slice(0, 12) || "—"}…</td>
+                <td><span className={`badge ${p.status === "EXECUTED" ? "br" : p.status === "EXECUTION_FAILED" ? "br" : p.status === "PENDING" ? "ba" : "bg"}`}>{p.status}</span>{p.lastError && <div style={{ color: "var(--red)", fontSize: 9, marginTop: 3 }}>{p.lastError}</div>}</td>
+                <td className="mono" style={{ fontSize: 10 }}>{p.approvals?.length || 0}/{p.threshold || 3}</td>
+                <td>
+                  <div className="flex gap8" style={{ flexWrap: "wrap" }}>
+                    {[1, 2, 3, 4, 5].map(n => {
+                      const vid = `validator_${n}`; const voted = p.approvals?.includes(vid); const key = `${p.id}:${vid}`;
+                      return <button key={vid} className={`btn btn-sm ${voted ? "btn-g" : "btn-p"}`} disabled={voted || p.status !== "PENDING" || busy[key]} onClick={() => approve(p.id, vid)}>{busy[key] ? <Sp /> : voted ? `V${n} ✓` : `V${n}`}</button>;
+                    })}
+                    {p.status === "EXECUTION_FAILED" && <button className="btn btn-d btn-sm" onClick={async () => { try { await post(`/governance/proposals/${p.id}/retry`); toast.add("Execution retried", "warn"); await reload(); } catch (e) { toast.add(e.message, "err"); } }}>Retry</button>}
+                  </div>
+                </td>
+              </tr>)}
+            </tbody></table>
+        </div>
+      </div>
+      <div className="mut" style={{ marginBottom: 10 }}>Validator buttons are a local PoC simulator. Production validators must sign from separate protected services or devices.</div>
       <button className="btn btn-g btn-sm" onClick={reload}>↻ Refresh</button>
     </>
   );

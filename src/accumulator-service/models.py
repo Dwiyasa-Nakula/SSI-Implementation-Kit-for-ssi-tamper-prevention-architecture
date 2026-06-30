@@ -19,7 +19,7 @@ class RevokeCredentialRequest(BaseModel):
     cred_hash: str
     issuer_id: str
     reason: Optional[str] = None
-    governance_token: Optional[str] = None   # token from Governance Service
+    proposal_id: str
 
 
 class CreateZKPProofRequest(BaseModel):

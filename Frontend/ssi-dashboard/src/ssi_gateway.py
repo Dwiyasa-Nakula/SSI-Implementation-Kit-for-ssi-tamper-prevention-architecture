@@ -33,15 +33,20 @@ Port-forwards needed (one terminal each):
 """
 
 import asyncio
+import base64
+import hashlib
+import hmac
 import json
 import time
 import logging
 import os
 import secrets
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
 import httpx
+from cryptography.hazmat.primitives import serialization
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -59,11 +64,97 @@ REKOR_URL   = os.getenv("REKOR_URL",   "http://localhost:3100")
 VON_URL     = os.getenv("VON_URL",     "http://localhost:8000")
 VERIFIER_ADMIN = os.getenv("VERIFIER_ADMIN", "http://localhost:8021")
 
-VG_API_KEY  = os.getenv("VG_API_KEY",  "api-key")
-ACC_API_KEY = os.getenv("ACC_API_KEY", "api-key")
+VG_API_KEY  = os.getenv("VG_API_KEY",  "/zWgZdpBePIBiBbxVftRw6HjIyMFFb/u1tkpYqzxUiY=")
+ACC_API_KEY = os.getenv("ACC_API_KEY", "/zWgZdpBePIBiBbxVftRw6HjIyMFFb/u1tkpYqzxUiY=")
+WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "yKaMx6hCDpp2IXKBR+HpkNARRN7F0EQJUEiVpZjRC6w=")
+GOV_ADMIN_TOKEN = os.getenv("GOV_ADMIN_TOKEN")
+GOV_JWT_SECRET = os.getenv("GOV_JWT_SECRET")
+ENABLE_DEV_VALIDATOR_SIGNING = (
+    os.getenv("ENABLE_DEV_VALIDATOR_SIGNING", "false").lower() == "true"
+)
+DEV_VALIDATOR_KEYS_FILE = Path(
+    os.getenv(
+        "DEV_VALIDATOR_KEYS_FILE",
+        str(Path(__file__).resolve().parents[3] / "keys.json"),
+    )
+)
 
 HEADERS_VG  = {"x-api-key": VG_API_KEY,  "Content-Type": "application/json"}
 HEADERS_ACC = {"x-api-key": ACC_API_KEY, "Content-Type": "application/json"}
+
+
+def _base64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def _governance_admin_token() -> str:
+    if GOV_ADMIN_TOKEN:
+        return GOV_ADMIN_TOKEN
+    if not GOV_JWT_SECRET:
+        raise HTTPException(
+            503,
+            "Set GOV_ADMIN_TOKEN or GOV_JWT_SECRET before using governance",
+        )
+
+    now = int(time.time())
+    header = _base64url(b'{"alg":"HS256","typ":"JWT"}')
+    payload = _base64url(json.dumps({
+        "role": "admin",
+        "username": "ssi-dashboard",
+        "iat": now,
+        "exp": now + 300,
+    }, separators=(",", ":")).encode())
+    unsigned = f"{header}.{payload}"
+    signature = _base64url(
+        hmac.new(
+            GOV_JWT_SECRET.encode(),
+            unsigned.encode(),
+            hashlib.sha256,
+        ).digest()
+    )
+    return f"{unsigned}.{signature}"
+
+
+def _governance_headers() -> Dict[str, str]:
+    return {
+        "Authorization": f"Bearer {_governance_admin_token()}",
+        "Content-Type": "application/json",
+    }
+
+
+def _read_json_with_bom(path: Path) -> Dict:
+    raw = path.read_bytes()
+    for encoding in ("utf-8-sig", "utf-16"):
+        try:
+            return json.loads(raw.decode(encoding))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            continue
+    raise HTTPException(500, f"Unsupported JSON encoding: {path}")
+
+
+def _sign_governance_message(validator_id: str, message: str) -> str:
+    """
+    Development-only validator simulator. Private keys stay in the local BFF
+    process and are never returned to the browser.
+    """
+    if not ENABLE_DEV_VALIDATOR_SIGNING:
+        raise HTTPException(403, "Development validator signing is disabled")
+    if not DEV_VALIDATOR_KEYS_FILE.exists():
+        raise HTTPException(
+            503,
+            f"Validator key fixture not found: {DEV_VALIDATOR_KEYS_FILE}",
+        )
+
+    key_data = _read_json_with_bom(DEV_VALIDATOR_KEYS_FILE)
+    validator = key_data.get(validator_id)
+    if not validator or not validator.get("priv"):
+        raise HTTPException(404, f"Unknown validator: {validator_id}")
+
+    private_key = serialization.load_pem_private_key(
+        validator["priv"].encode(),
+        password=None,
+    )
+    return base64.b64encode(private_key.sign(message.encode())).decode()
 
 # ── WebSocket manager ─────────────────────────────────────────────────────
 class ConnectionManager:
@@ -212,6 +303,26 @@ async def acapy_webhook(topic: str, request: Request):
 
     event_type = EVENT_MAP.get(topic, f"acapy_{topic}")
     await emit(event_type, {"topic": topic, **payload}, "acapy")
+
+    # Forward proof webhooks to Verification Gateway for threshold token and Rekor processing
+    if topic in ("present_proof", "present_proof_v2_0"):
+        try:
+            headers = {"Content-Type": "application/json"}
+            if "x-api-key" in request.headers:
+                headers["x-api-key"] = request.headers["x-api-key"]
+            elif WEBHOOK_SECRET:
+                headers["x-api-key"] = WEBHOOK_SECRET
+            if "authorization" in request.headers:
+                headers["authorization"] = request.headers["authorization"]
+            await http.post(
+                f"{VG_URL}/webhooks/topic/{topic}/",
+                json=payload,
+                headers=headers,
+                timeout=5.0
+            )
+            log.info(f"Forwarded webhook {topic} to Verification Gateway")
+        except Exception as e:
+            log.error(f"Failed to forward webhook to VG: {e}")
 
     # For proof events specifically, trigger accumulator state refresh
     if topic.startswith("present_proof"):
@@ -545,39 +656,141 @@ async def issue_credential(req: IssueRequest):
 class RevokeRequest(BaseModel):
     cred_ex_id:   str
     issuer_id:    Optional[str] = "issuer-agent"
+    reason:       Optional[str] = "Revoked by issuer"
 
 @app.post("/issuer/revoke")
 async def revoke_credential(req: RevokeRequest):
     """
-    Revoke a credential:
-    1. Remove from accumulator (triggers fraud detector)
-    2. Post to VG governance (requires k-of-n votes in production)
-    3. Emit event
+    Submit an idempotent governance proposal. This endpoint intentionally does
+    not call the accumulator; only the Governance Service may execute revoke
+    after the threshold is met.
     """
     cred_hash = _make_hash(req.cred_ex_id)
-    results = {}
-
-    # Step 1: accumulator revoke
     try:
         r = await http.post(
-            f"{ACC_URL}/accumulator/revoke",
-            json={"cred_hash": cred_hash, "issuer_id": req.issuer_id},
-            headers=HEADERS_ACC, timeout=5.0
+            f"{GOV_URL}/proposals",
+            json={
+                "action": "REVOKE_CREDENTIAL",
+                "idempotencyKey": f"revoke:{req.cred_ex_id}",
+                "payload": {
+                    "cred_ex_id": req.cred_ex_id,
+                    "cred_hash": cred_hash,
+                    "issuer_id": req.issuer_id,
+                    "reason": req.reason,
+                },
+            },
+            headers=_governance_headers(),
+            timeout=8.0,
         )
-        results["accumulator"] = r.json()
+        if r.status_code >= 400:
+            raise HTTPException(r.status_code, r.text)
+        proposal = r.json()
+        await emit("governance_proposal", proposal, "governance")
+        return proposal
+    except HTTPException:
+        raise
     except Exception as e:
-        results["accumulator"] = {"error": str(e)}
+        raise HTTPException(502, f"Governance service unreachable: {e}")
 
-    await emit("revocation_update", {
-        "cred_ex_id": req.cred_ex_id,
-        "cred_hash": cred_hash,
-        "results": results
-    }, "issuer")
 
-    return results
+class GovernanceApprovalRequest(BaseModel):
+    validator_id: str
+
+
+@app.get("/governance/proposals")
+async def get_governance_proposals():
+    try:
+        r = await http.get(
+            f"{GOV_URL}/proposals",
+            headers=_governance_headers(),
+            timeout=5.0,
+        )
+        if r.status_code >= 400:
+            raise HTTPException(r.status_code, r.text)
+        return r.json()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(502, f"Governance service unreachable: {e}")
+
+
+@app.post("/governance/proposals/{proposal_id}/approve")
+async def approve_governance_proposal(
+    proposal_id: str,
+    req: GovernanceApprovalRequest,
+):
+    try:
+        proposal_response = await http.get(
+            f"{GOV_URL}/proposals/{proposal_id}",
+            headers=_governance_headers(),
+            timeout=5.0,
+        )
+        if proposal_response.status_code >= 400:
+            raise HTTPException(
+                proposal_response.status_code,
+                proposal_response.text,
+            )
+        proposal = proposal_response.json()
+        signature = _sign_governance_message(
+            req.validator_id,
+            proposal["signingMessage"],
+        )
+
+        approval_response = await http.post(
+            f"{GOV_URL}/proposals/{proposal_id}/approve",
+            json={
+                "validatorId": req.validator_id,
+                "signature": signature,
+            },
+            timeout=12.0,
+        )
+        if approval_response.status_code >= 400:
+            raise HTTPException(
+                approval_response.status_code,
+                approval_response.text,
+            )
+
+        updated = approval_response.json()
+        await emit("governance_update", updated, "governance")
+        if updated.get("status") == "EXECUTED":
+            await emit("revocation_update", updated, "governance")
+            try:
+                state = await http.get(
+                    f"{ACC_URL}/accumulator/state",
+                    headers=HEADERS_ACC,
+                    timeout=3.0,
+                )
+                await emit("accumulator_update", state.json(), "accumulator")
+            except Exception:
+                pass
+        return updated
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(502, f"Governance approval failed: {e}")
+
+
+@app.post("/governance/proposals/{proposal_id}/retry")
+async def retry_governance_proposal(proposal_id: str):
+    try:
+        r = await http.post(
+            f"{GOV_URL}/proposals/{proposal_id}/retry",
+            headers=_governance_headers(),
+            timeout=12.0,
+        )
+        if r.status_code >= 400:
+            raise HTTPException(r.status_code, r.text)
+        updated = r.json()
+        await emit("governance_update", updated, "governance")
+        if updated.get("status") == "EXECUTED":
+            await emit("revocation_update", updated, "governance")
+        return updated
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(502, f"Governance retry failed: {e}")
 
 def _make_hash(s: str) -> str:
-    import hashlib
     return hashlib.sha256(s.encode()).hexdigest()
 
 # ════════════════════════════════════════════════════════════════════════

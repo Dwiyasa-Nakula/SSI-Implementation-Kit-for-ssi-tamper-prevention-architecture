@@ -24,6 +24,7 @@ import hashlib
 import secrets
 import statistics
 import requests
+import os
 from dataclasses import dataclass, field
 from typing import List, Dict
 
@@ -33,6 +34,11 @@ ACC_URL  = "http://localhost:8080"
 VG_URL   = "http://localhost:4000"
 API_KEY  = "/zWgZdpBePIBiBbxVftRw6HjIyMFFb/u1tkpYqzxUiY="
 HEADERS  = {"x-api-key": API_KEY, "Content-Type": "application/json"}
+GOVERNANCE_KEY = os.getenv("GOVERNANCE_API_KEY", "dev-governance-key-1")
+GOV_HEADERS = {
+    "x-governance-key": GOVERNANCE_KEY,
+    "Content-Type": "application/json",
+}
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -120,15 +126,63 @@ def test_membership_witness():
 
 def test_revoke_credential():
     h = _issued_hashes[-1]   # Revoke the last one
-    status, data = post(f"{ACC_URL}/accumulator/revoke", {"cred_hash": h, "issuer_id": "gov-issuer"})
+    status, data = post(
+        f"{ACC_URL}/accumulator/revoke",
+        {"cred_hash": h, "issuer_id": "gov-issuer", "proposal_id": f"test-revoke-{time.time_ns()}"},
+        hdrs=GOV_HEADERS,
+    )
     assert status == 200, f"Revoke failed: {data}"
     assert data["success"] is True
     _issued_hashes.remove(h)
 
 def test_revoke_nonexistent_rejected():
     h = cred_hash("this-was-never-added")
-    status, data = post(f"{ACC_URL}/accumulator/revoke", {"cred_hash": h, "issuer_id": "gov-issuer"})
+    status, data = post(
+        f"{ACC_URL}/accumulator/revoke",
+        {"cred_hash": h, "issuer_id": "gov-issuer", "proposal_id": f"test-ghost-{time.time_ns()}"},
+        hdrs=GOV_HEADERS,
+    )
     assert status == 404, f"Expected 404, got {status}"
+
+def test_revoke_requires_governance_key():
+    h = cred_hash(f"auth-revoke-{time.time_ns()}")
+    post(f"{ACC_URL}/accumulator/add", {"cred_hash": h, "issuer_id": "issuer"})
+    status, _ = post(
+        f"{ACC_URL}/accumulator/revoke",
+        {
+            "cred_hash": h,
+            "issuer_id": "issuer",
+            "proposal_id": f"unauthorized-{time.time_ns()}",
+        },
+        hdrs=HEADERS,
+    )
+    assert status in (401, 403), f"Expected governance auth rejection, got {status}"
+
+def test_revoke_is_idempotent_per_proposal():
+    h = cred_hash(f"idempotent-revoke-{time.time_ns()}")
+    post(f"{ACC_URL}/accumulator/add", {"cred_hash": h, "issuer_id": "issuer"})
+    proposal_id = f"idempotent-{time.time_ns()}"
+    payload = {
+        "cred_hash": h,
+        "issuer_id": "issuer",
+        "proposal_id": proposal_id,
+    }
+
+    status1, data1 = post(
+        f"{ACC_URL}/accumulator/revoke",
+        payload,
+        hdrs=GOV_HEADERS,
+    )
+    status2, data2 = post(
+        f"{ACC_URL}/accumulator/revoke",
+        payload,
+        hdrs=GOV_HEADERS,
+    )
+
+    assert status1 == 200, f"Initial revoke failed: {data1}"
+    assert status2 == 200, f"Idempotent replay failed: {data2}"
+    assert data2.get("idempotent_replay") is True
+    assert data2["epoch"] == data1["epoch"]
 
 # ═════════════════════════════════════════════════════════════════════════════
 # SECTION 3 — ZKP Non-Membership (Privacy)
@@ -141,11 +195,12 @@ def test_non_membership_witness_for_outsider():
     assert status == 200, f"Expected 200, got {status}: {data}"
     assert "a" in data and "d" in data
 
-def test_non_membership_blocked_for_member():
-    """An active member must NOT receive a non-membership witness."""
+def test_non_membership_available_for_active_member():
+    """An active member MUST be able to receive a non-membership witness of the revoked set."""
     h = _issued_hashes[0]
-    status, _ = get(f"{ACC_URL}/accumulator/non-membership-witness/{h}", hdrs={})
-    assert status == 409, f"Expected 409 for active member, got {status}"
+    status, data = get(f"{ACC_URL}/accumulator/non-membership-witness/{h}", hdrs={})
+    assert status == 200, f"Expected 200 for active member, got {status}: {data}"
+    assert "a" in data and "d" in data
 
 def test_zkp_non_membership_create_and_verify():
     """End-to-end: create ZKP proof then verify it."""
@@ -165,30 +220,28 @@ def test_zkp_non_membership_create_and_verify():
     assert status == 200, f"Verification failed: {result}"
     assert result["valid"] is True, f"Proof should be valid: {result}"
 
-def test_zkp_fails_after_revocation():
-    """After a credential is added then revoked, it leaves the active set
-    — non-membership proof becomes available (correct: revoked = not active)."""
+def test_zkp_blocked_after_revocation():
+    """After a credential is added then revoked, it enters the revoked set
+    — non-membership witness becomes unavailable (returns 409)."""
     tmp = cred_hash("tmp-cred-revocation-test")
 
     # Add
     post(f"{ACC_URL}/accumulator/add", {"cred_hash": tmp, "issuer_id": "test-issuer"})
 
-    # While active: non-membership must be blocked
+    # While active: non-membership must be available (not revoked)
     status, _ = get(f"{ACC_URL}/accumulator/non-membership-witness/{tmp}", hdrs={})
-    assert status == 409, "Active credential should block non-membership"
+    assert status == 200, "Active credential should have non-membership witness"
 
     # Revoke
-    post(f"{ACC_URL}/accumulator/revoke", {"cred_hash": tmp, "issuer_id": "test-issuer"})
+    post(
+        f"{ACC_URL}/accumulator/revoke",
+        {"cred_hash": tmp, "issuer_id": "test-issuer", "proposal_id": f"test-zkp-{time.time_ns()}"},
+        hdrs=GOV_HEADERS,
+    )
 
-    # After revocation: non-membership witness available
-    # (Holder can prove "I am not in the revoked-accumulator" only if they're genuinely not revoked)
-    # NOTE: In the revocation accumulator model, revoked creds are ADDED to revocation set.
-    #       In our active accumulator model, revoked creds are REMOVED from active set.
-    #       Holder proves: my cred is NOT in the active set == I was revoked.
-    #       The correct model for thesis: accumulator tracks REVOKED credentials (not active).
-    #       For this PoC we track active; non-membership of revoked set = non-revoked.
+    # After revocation: non-membership witness blocked (revoked)
     status, _ = get(f"{ACC_URL}/accumulator/non-membership-witness/{tmp}", hdrs={})
-    assert status == 200, "Revoked credential should now have non-membership witness"
+    assert status == 409, "Revoked credential should block non-membership"
 
 # ═════════════════════════════════════════════════════════════════════════════
 # SECTION 4 — Attribute Predicate ZKP (Privacy)
@@ -249,7 +302,11 @@ def test_rapid_revocation_detection():
     for i in range(6):
         h = cred_hash(f"rapid-revoke-cred-{i}-{time.time()}")
         post(f"{ACC_URL}/accumulator/add",    {"cred_hash": h, "issuer_id": "suspicious-issuer"})
-        post(f"{ACC_URL}/accumulator/revoke", {"cred_hash": h, "issuer_id": "suspicious-issuer"})
+        post(
+            f"{ACC_URL}/accumulator/revoke",
+            {"cred_hash": h, "issuer_id": "suspicious-issuer", "proposal_id": f"test-fraud-{i}-{time.time_ns()}"},
+            hdrs=GOV_HEADERS,
+        )
 
     status, data = get(f"{ACC_URL}/fraud/alerts")
     assert status == 200
@@ -339,9 +396,9 @@ TESTS = [
     ("Revoke non-existent rejected (404)",test_revoke_nonexistent_rejected),
     # ZKP Privacy
     ("Non-membership witness (outsider)", test_non_membership_witness_for_outsider),
-    ("Non-membership blocked (member)",   test_non_membership_blocked_for_member),
+    ("Non-membership available (member)",  test_non_membership_available_for_active_member),
     ("ZKP proof create + verify",         test_zkp_non_membership_create_and_verify),
-    ("ZKP lifecycle after revocation",    test_zkp_fails_after_revocation),
+    ("ZKP blocked after revocation",      test_zkp_blocked_after_revocation),
     # Predicates
     ("Predicate proof age >= 18",         test_predicate_age_gte_18),
     ("Predicate fails when violated",     test_predicate_fails_when_not_satisfied),
