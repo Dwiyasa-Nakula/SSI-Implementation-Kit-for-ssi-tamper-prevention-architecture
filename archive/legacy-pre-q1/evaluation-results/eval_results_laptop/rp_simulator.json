@@ -1,0 +1,114 @@
+{
+  "total": 15,
+  "passed": 14,
+  "failed": 0,
+  "skipped": 1,
+  "avg_latency_ms": 171.73,
+  "steps": [
+    {
+      "scenario": "happy_path",
+      "step": "ACC-ADD",
+      "status": "PASS",
+      "latency_ms": 0,
+      "detail": "Issuer registers credential (not in revocation accumulator)"
+    },
+    {
+      "scenario": "happy_path",
+      "step": "RP-CHALLENGE",
+      "status": "PASS",
+      "latency_ms": 0.03709993325173855,
+      "detail": "RP issued nonce (len=64)"
+    },
+    {
+      "scenario": "happy_path",
+      "step": "ZKP-CREATE",
+      "status": "PASS",
+      "latency_ms": 0,
+      "detail": "ZKP non-membership proof created"
+    },
+    {
+      "scenario": "happy_path",
+      "step": "PRED-PROOF",
+      "status": "PASS",
+      "latency_ms": 0,
+      "detail": "Predicate proof: age=25 >= 18 (value hidden)"
+    },
+    {
+      "scenario": "happy_path",
+      "step": "VP-BUILD",
+      "status": "PASS",
+      "latency_ms": 0.014200108125805855,
+      "detail": "VP built, 2 attrs disclosed (age hidden)"
+    },
+    {
+      "scenario": "happy_path",
+      "step": "NONCE-CHECK",
+      "status": "PASS",
+      "latency_ms": 0.022300053387880325,
+      "detail": "Nonce valid: {'valid': True, 'age_seconds': 0.252}"
+    },
+    {
+      "scenario": "happy_path",
+      "step": "VG-VERIFY",
+      "status": "PASS",
+      "latency_ms": 2245.519299991429,
+      "detail": "VG responded HTTP 200 \u2014 ZKP verified: True"
+    },
+    {
+      "scenario": "happy_path",
+      "step": "TOKEN-RETRIEVE",
+      "status": "SKIP",
+      "latency_ms": 25.079100159928203,
+      "detail": "Token not yet available (webhook async) \u2014 expected in PoC"
+    },
+    {
+      "scenario": "anti_replay",
+      "step": "RP-NONCE-REUSE",
+      "status": "PASS",
+      "latency_ms": 0.0036999117583036423,
+      "detail": "RP blocked replay: reason=NONCE_ALREADY_USED \u2014 REPLAY ATTACK DETECTED"
+    },
+    {
+      "scenario": "anti_replay",
+      "step": "ACC-REPLAY-BLOCK",
+      "status": "PASS",
+      "latency_ms": 32.17059979215264,
+      "detail": "Accumulator blocked nonce replay (Redis)"
+    },
+    {
+      "scenario": "selective_disclosure",
+      "step": "ATTRS-HIDDEN",
+      "status": "PASS",
+      "latency_ms": 0.00700005330145359,
+      "detail": "VP exposes only: ['degree'] \u2014 hidden: ['name', 'date_of_birth', 'gpa', 'student_id']"
+    },
+    {
+      "scenario": "selective_disclosure",
+      "step": "PREDICATE-GPA",
+      "status": "PASS",
+      "latency_ms": 0,
+      "detail": "Proved GPA >= 3.0 (actual=3.8) \u2014 value not revealed to verifier"
+    },
+    {
+      "scenario": "revoked_cred",
+      "step": "REVOKE-OP",
+      "status": "PASS",
+      "latency_ms": 242.88039980456233,
+      "detail": "Credential revoked from accumulator"
+    },
+    {
+      "scenario": "revoked_cred",
+      "step": "MEMBERSHIP-BLOCKED",
+      "status": "PASS",
+      "latency_ms": 30.256400117650628,
+      "detail": "Membership witness correctly unavailable after revocation (HTTP 404)"
+    },
+    {
+      "scenario": "expired_challenge",
+      "step": "NONCE-TTL",
+      "status": "PASS",
+      "latency_ms": 0.003600027412176132,
+      "detail": "Expired nonce rejected: {'valid': False, 'reason': 'NONCE_EXPIRED', 'age_seconds': 600.0}"
+    }
+  ]
+}

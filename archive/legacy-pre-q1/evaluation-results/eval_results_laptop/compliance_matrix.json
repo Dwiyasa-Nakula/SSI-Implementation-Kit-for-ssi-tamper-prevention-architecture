@@ -1,0 +1,506 @@
+{
+  "summary": {
+    "total": 27,
+    "compliant": 14,
+    "partial": 11,
+    "not_applicable": 2,
+    "non_compliant": 0,
+    "effective_score_pct": 78
+  },
+  "by_framework": {
+    "W3C": [
+      {
+        "framework": "W3C",
+        "ref": "DID \u00a76.1",
+        "requirement": "DID syntax did:<method>:<id> supported",
+        "status": "COMPLIANT",
+        "component": "ACA-Py / Hyperledger Indy",
+        "evidence": "ACA-Py creates DIDs in did:sov:<id> format on von-network",
+        "gap": ""
+      },
+      {
+        "framework": "W3C",
+        "ref": "DID \u00a75",
+        "requirement": "DID resolves to a DID Document with verificationMethod",
+        "status": "COMPLIANT",
+        "component": "Hyperledger Indy VDR",
+        "evidence": "ACA-Py resolves DID Documents via von-network genesis",
+        "gap": ""
+      },
+      {
+        "framework": "W3C",
+        "ref": "DID \u00a79.1",
+        "requirement": "DID controller proves ownership via cryptographic challenge",
+        "status": "COMPLIANT",
+        "component": "ACA-Py / DIDComm",
+        "evidence": "DIDExchange protocol uses challenge-response proof of DID control",
+        "gap": ""
+      },
+      {
+        "framework": "W3C",
+        "ref": "DID \u00a75.3",
+        "requirement": "DID Document supports multiple verification methods",
+        "status": "PARTIAL",
+        "component": "ACA-Py / Indy",
+        "evidence": "Single key rotation supported; multi-key DID Documents not tested",
+        "gap": "Multi-key rotation not implemented in PoC"
+      },
+      {
+        "framework": "W3C",
+        "ref": "VC \u00a74",
+        "requirement": "VC conforms to W3C VC data model (@context, type, credentialSubject)",
+        "status": "COMPLIANT",
+        "component": "ACA-Py Anoncreds",
+        "evidence": "ACA-Py issues Anoncreds VCs; W3C VC JSON-LD format supported via plugin",
+        "gap": ""
+      },
+      {
+        "framework": "W3C",
+        "ref": "VC \u00a74.7",
+        "requirement": "VC issuer field is a resolvable DID",
+        "status": "COMPLIANT",
+        "component": "ACA-Py / Indy",
+        "evidence": "Issuer DID registered on von-network; resolvable via genesis",
+        "gap": ""
+      },
+      {
+        "framework": "W3C",
+        "ref": "VC \u00a75.4",
+        "requirement": "VC credentialStatus points to a verifiable revocation mechanism",
+        "status": "COMPLIANT",
+        "component": "Accumulator Service",
+        "evidence": "RSA accumulator epoch=611 \u2014 non-membership proof replaces traditional status list",
+        "gap": ""
+      },
+      {
+        "framework": "W3C",
+        "ref": "VC \u00a76",
+        "requirement": "Verifiable Presentation contains holder proof and selected credentials",
+        "status": "COMPLIANT",
+        "component": "ACA-Py present-proof",
+        "evidence": "ACA-Py present-proof v2.0 protocol creates VPs with Anoncreds proof",
+        "gap": ""
+      },
+      {
+        "framework": "W3C",
+        "ref": "VC \u00a75.9",
+        "requirement": "ZKP-based selective disclosure supported",
+        "status": "COMPLIANT",
+        "component": "Accumulator Service / ZKP module",
+        "evidence": "Non-membership ZKP and predicate ZKP implemented in zkp.py",
+        "gap": ""
+      },
+      {
+        "framework": "W3C",
+        "ref": "VC \u00a74.10",
+        "requirement": "Proof purpose declared in credential proof section",
+        "status": "PARTIAL",
+        "component": "ACA-Py",
+        "evidence": "Indy/Anoncreds proofs include proof type; explicit proofPurpose field requires JSON-LD VC format",
+        "gap": "proofPurpose field not present in Anoncreds format"
+      }
+    ],
+    "eIDAS 2.0": [
+      {
+        "framework": "eIDAS 2.0",
+        "ref": "ARF \u00a76.3",
+        "requirement": "Wallet attestation proving wallet integrity",
+        "status": "NOT_APPLICABLE",
+        "component": "N/A",
+        "evidence": "PoC uses a simulated holder agent; production wallet attestation requires hardware-backed key attestation (TEE/SE)",
+        "gap": "Not in scope for PoC \u2014 required for production deployment"
+      },
+      {
+        "framework": "eIDAS 2.0",
+        "ref": "ARF \u00a76.4",
+        "requirement": "Person Identification Data (PID) issuance by qualified issuer",
+        "status": "PARTIAL",
+        "component": "Issuer Agent (ACA-Py)",
+        "evidence": "Government issuer agent issues VCs with name/degree attributes; PID-specific schema (eIDAS PID data model) not implemented",
+        "gap": "eIDAS PID data model with mandatory fields not mapped"
+      },
+      {
+        "framework": "eIDAS 2.0",
+        "ref": "ARF \u00a77.2",
+        "requirement": "Selective disclosure of PID/EAA attributes",
+        "status": "COMPLIANT",
+        "component": "ACA-Py present-proof + ZKP module",
+        "evidence": "Attribute-level selective disclosure via Anoncreds + custom ZKP predicates",
+        "gap": ""
+      },
+      {
+        "framework": "eIDAS 2.0",
+        "ref": "ARF \u00a75.1",
+        "requirement": "Interoperability across EU member states",
+        "status": "NOT_APPLICABLE",
+        "component": "N/A",
+        "evidence": "National-scope PoC \u2014 cross-border interop requires EU trust registry",
+        "gap": "Out of scope for ITS thesis; relevant for national deployment phase"
+      },
+      {
+        "framework": "eIDAS 2.0",
+        "ref": "eIDAS \u00a78",
+        "requirement": "Level of Assurance (LoA) HIGH for PID",
+        "status": "PARTIAL",
+        "component": "Governance Service + Accumulator Service",
+        "evidence": "k-of-n threshold + ZKP revocation achieves LoA Substantial; LoA High requires in-person proofing and hardware key storage",
+        "gap": "Hardware key attestation (TEE) required for LoA High"
+      },
+      {
+        "framework": "eIDAS 2.0",
+        "ref": "ARF \u00a77.3",
+        "requirement": "Pseudonymous presentation (ZKP without revealing identifier)",
+        "status": "PARTIAL",
+        "component": "ZKP module",
+        "evidence": "Predicate ZKP implemented (age >= 18 without revealing age). Full pseudonymous DID presentation not tested.",
+        "gap": "Full unlinkable pseudonymous presentation requires rerandomisable credentials"
+      },
+      {
+        "framework": "eIDAS 2.0",
+        "ref": "ARF \u00a77.5",
+        "requirement": "Credential revocation status check during presentation",
+        "status": "COMPLIANT",
+        "component": "Accumulator Service",
+        "evidence": "ZKP non-membership proof verifies revocation status without revealing credential to verifier",
+        "gap": ""
+      },
+      {
+        "framework": "eIDAS 2.0",
+        "ref": "ARF \u00a78.1",
+        "requirement": "Tamper-evident audit log for all issuance/verification events",
+        "status": "PARTIAL",
+        "component": "Accumulator Service + Trillian/Rekor",
+        "evidence": "Accumulator export endpoint unreachable",
+        "gap": ""
+      }
+    ],
+    "PCTF": [
+      {
+        "framework": "PCTF",
+        "ref": "PCTF \u00a73.1",
+        "requirement": "Verified Person \u2014 identity assurance for digital credential holder",
+        "status": "PARTIAL",
+        "component": "Issuer Agent",
+        "evidence": "Government issuer issues degree credential; in-person identity proofing not part of PoC scope",
+        "gap": "Identity proofing (in-person or remote) required for PCTF assurance level 2+"
+      },
+      {
+        "framework": "PCTF",
+        "ref": "PCTF \u00a73.4",
+        "requirement": "Digital Wallet \u2014 holder-controlled credential storage",
+        "status": "COMPLIANT",
+        "component": "ACA-Py Holder Agent + Askar wallet",
+        "evidence": "ACA-Py wallet stores VCs locally with encrypted key storage (Askar)",
+        "gap": ""
+      },
+      {
+        "framework": "PCTF",
+        "ref": "PCTF \u00a73.2",
+        "requirement": "Issuer \u2014 authorised entity issues verifiable credentials",
+        "status": "COMPLIANT",
+        "component": "Issuer Agent (ACA-Py Gov + University)",
+        "evidence": "Two issuer agents (government, university) registered on Indy ledger",
+        "gap": ""
+      },
+      {
+        "framework": "PCTF",
+        "ref": "PCTF \u00a73.3",
+        "requirement": "Verifier \u2014 authenticates holder and verifies presented credentials",
+        "status": "COMPLIANT",
+        "component": "Verification Gateway",
+        "evidence": "VG verifies ACA-Py proof + ZKP revocation + threshold token issuance",
+        "gap": ""
+      },
+      {
+        "framework": "PCTF",
+        "ref": "PCTF \u00a73.6",
+        "requirement": "Trust Registry \u2014 lists authorised issuers and verifiers",
+        "status": "PARTIAL",
+        "component": "Hyperledger Indy VDR",
+        "evidence": "Indy ledger stores issuer DID + credential definitions (partial trust registry). Dedicated PCTF Trust Registry with certification status not implemented",
+        "gap": "Formal trust registry with issuer certification status not built"
+      },
+      {
+        "framework": "PCTF",
+        "ref": "PCTF Privacy \u00a74",
+        "requirement": "Privacy by Design \u2014 data minimisation, consent, transparency",
+        "status": "COMPLIANT",
+        "component": "ZKP module + Accumulator + RP Simulator",
+        "evidence": "Selective disclosure + ZKP predicate + minimal VP + nonce anti-replay implement all PCTF Privacy v1.2 requirements",
+        "gap": ""
+      },
+      {
+        "framework": "PCTF",
+        "ref": "PCTF Privacy \u00a74.3",
+        "requirement": "Explicit consent before credential presentation",
+        "status": "PARTIAL",
+        "component": "RP Simulator",
+        "evidence": "RP issues challenge; holder chooses which attributes to include in VP. Explicit UI consent flow not implemented (CLI only)",
+        "gap": "Consent UI not in PoC scope \u2014 required for production wallet"
+      },
+      {
+        "framework": "PCTF",
+        "ref": "PCTF \u00a75",
+        "requirement": "Interoperability with other PCTF-compliant ecosystems",
+        "status": "PARTIAL",
+        "component": "ACA-Py / DIDComm",
+        "evidence": "DIDComm v1 + Anoncreds is PCTF-compatible; DIDComm v2 + W3C VC JSON-LD format not tested for cross-ecosystem use",
+        "gap": "DIDComm v2 upgrade needed for full PCTF interoperability profile"
+      },
+      {
+        "framework": "PCTF",
+        "ref": "PCTF \u00a76",
+        "requirement": "Governance Framework \u2014 documented rules for all participants",
+        "status": "PARTIAL",
+        "component": "Governance Service",
+        "evidence": "k-of-n threshold governance implemented. Formal governance document (roles, policies, SLAs) not written",
+        "gap": "Written governance framework document not in scope for this PoC"
+      }
+    ]
+  },
+  "all_items": [
+    {
+      "framework": "W3C",
+      "ref": "DID \u00a76.1",
+      "requirement": "DID syntax did:<method>:<id> supported",
+      "status": "COMPLIANT",
+      "component": "ACA-Py / Hyperledger Indy",
+      "evidence": "ACA-Py creates DIDs in did:sov:<id> format on von-network",
+      "gap": ""
+    },
+    {
+      "framework": "W3C",
+      "ref": "DID \u00a75",
+      "requirement": "DID resolves to a DID Document with verificationMethod",
+      "status": "COMPLIANT",
+      "component": "Hyperledger Indy VDR",
+      "evidence": "ACA-Py resolves DID Documents via von-network genesis",
+      "gap": ""
+    },
+    {
+      "framework": "W3C",
+      "ref": "DID \u00a79.1",
+      "requirement": "DID controller proves ownership via cryptographic challenge",
+      "status": "COMPLIANT",
+      "component": "ACA-Py / DIDComm",
+      "evidence": "DIDExchange protocol uses challenge-response proof of DID control",
+      "gap": ""
+    },
+    {
+      "framework": "W3C",
+      "ref": "DID \u00a75.3",
+      "requirement": "DID Document supports multiple verification methods",
+      "status": "PARTIAL",
+      "component": "ACA-Py / Indy",
+      "evidence": "Single key rotation supported; multi-key DID Documents not tested",
+      "gap": "Multi-key rotation not implemented in PoC"
+    },
+    {
+      "framework": "W3C",
+      "ref": "VC \u00a74",
+      "requirement": "VC conforms to W3C VC data model (@context, type, credentialSubject)",
+      "status": "COMPLIANT",
+      "component": "ACA-Py Anoncreds",
+      "evidence": "ACA-Py issues Anoncreds VCs; W3C VC JSON-LD format supported via plugin",
+      "gap": ""
+    },
+    {
+      "framework": "W3C",
+      "ref": "VC \u00a74.7",
+      "requirement": "VC issuer field is a resolvable DID",
+      "status": "COMPLIANT",
+      "component": "ACA-Py / Indy",
+      "evidence": "Issuer DID registered on von-network; resolvable via genesis",
+      "gap": ""
+    },
+    {
+      "framework": "W3C",
+      "ref": "VC \u00a75.4",
+      "requirement": "VC credentialStatus points to a verifiable revocation mechanism",
+      "status": "COMPLIANT",
+      "component": "Accumulator Service",
+      "evidence": "RSA accumulator epoch=611 \u2014 non-membership proof replaces traditional status list",
+      "gap": ""
+    },
+    {
+      "framework": "W3C",
+      "ref": "VC \u00a76",
+      "requirement": "Verifiable Presentation contains holder proof and selected credentials",
+      "status": "COMPLIANT",
+      "component": "ACA-Py present-proof",
+      "evidence": "ACA-Py present-proof v2.0 protocol creates VPs with Anoncreds proof",
+      "gap": ""
+    },
+    {
+      "framework": "W3C",
+      "ref": "VC \u00a75.9",
+      "requirement": "ZKP-based selective disclosure supported",
+      "status": "COMPLIANT",
+      "component": "Accumulator Service / ZKP module",
+      "evidence": "Non-membership ZKP and predicate ZKP implemented in zkp.py",
+      "gap": ""
+    },
+    {
+      "framework": "W3C",
+      "ref": "VC \u00a74.10",
+      "requirement": "Proof purpose declared in credential proof section",
+      "status": "PARTIAL",
+      "component": "ACA-Py",
+      "evidence": "Indy/Anoncreds proofs include proof type; explicit proofPurpose field requires JSON-LD VC format",
+      "gap": "proofPurpose field not present in Anoncreds format"
+    },
+    {
+      "framework": "eIDAS 2.0",
+      "ref": "ARF \u00a76.3",
+      "requirement": "Wallet attestation proving wallet integrity",
+      "status": "NOT_APPLICABLE",
+      "component": "N/A",
+      "evidence": "PoC uses a simulated holder agent; production wallet attestation requires hardware-backed key attestation (TEE/SE)",
+      "gap": "Not in scope for PoC \u2014 required for production deployment"
+    },
+    {
+      "framework": "eIDAS 2.0",
+      "ref": "ARF \u00a76.4",
+      "requirement": "Person Identification Data (PID) issuance by qualified issuer",
+      "status": "PARTIAL",
+      "component": "Issuer Agent (ACA-Py)",
+      "evidence": "Government issuer agent issues VCs with name/degree attributes; PID-specific schema (eIDAS PID data model) not implemented",
+      "gap": "eIDAS PID data model with mandatory fields not mapped"
+    },
+    {
+      "framework": "eIDAS 2.0",
+      "ref": "ARF \u00a77.2",
+      "requirement": "Selective disclosure of PID/EAA attributes",
+      "status": "COMPLIANT",
+      "component": "ACA-Py present-proof + ZKP module",
+      "evidence": "Attribute-level selective disclosure via Anoncreds + custom ZKP predicates",
+      "gap": ""
+    },
+    {
+      "framework": "eIDAS 2.0",
+      "ref": "ARF \u00a75.1",
+      "requirement": "Interoperability across EU member states",
+      "status": "NOT_APPLICABLE",
+      "component": "N/A",
+      "evidence": "National-scope PoC \u2014 cross-border interop requires EU trust registry",
+      "gap": "Out of scope for ITS thesis; relevant for national deployment phase"
+    },
+    {
+      "framework": "eIDAS 2.0",
+      "ref": "eIDAS \u00a78",
+      "requirement": "Level of Assurance (LoA) HIGH for PID",
+      "status": "PARTIAL",
+      "component": "Governance Service + Accumulator Service",
+      "evidence": "k-of-n threshold + ZKP revocation achieves LoA Substantial; LoA High requires in-person proofing and hardware key storage",
+      "gap": "Hardware key attestation (TEE) required for LoA High"
+    },
+    {
+      "framework": "eIDAS 2.0",
+      "ref": "ARF \u00a77.3",
+      "requirement": "Pseudonymous presentation (ZKP without revealing identifier)",
+      "status": "PARTIAL",
+      "component": "ZKP module",
+      "evidence": "Predicate ZKP implemented (age >= 18 without revealing age). Full pseudonymous DID presentation not tested.",
+      "gap": "Full unlinkable pseudonymous presentation requires rerandomisable credentials"
+    },
+    {
+      "framework": "eIDAS 2.0",
+      "ref": "ARF \u00a77.5",
+      "requirement": "Credential revocation status check during presentation",
+      "status": "COMPLIANT",
+      "component": "Accumulator Service",
+      "evidence": "ZKP non-membership proof verifies revocation status without revealing credential to verifier",
+      "gap": ""
+    },
+    {
+      "framework": "eIDAS 2.0",
+      "ref": "ARF \u00a78.1",
+      "requirement": "Tamper-evident audit log for all issuance/verification events",
+      "status": "PARTIAL",
+      "component": "Accumulator Service + Trillian/Rekor",
+      "evidence": "Accumulator export endpoint unreachable",
+      "gap": ""
+    },
+    {
+      "framework": "PCTF",
+      "ref": "PCTF \u00a73.1",
+      "requirement": "Verified Person \u2014 identity assurance for digital credential holder",
+      "status": "PARTIAL",
+      "component": "Issuer Agent",
+      "evidence": "Government issuer issues degree credential; in-person identity proofing not part of PoC scope",
+      "gap": "Identity proofing (in-person or remote) required for PCTF assurance level 2+"
+    },
+    {
+      "framework": "PCTF",
+      "ref": "PCTF \u00a73.4",
+      "requirement": "Digital Wallet \u2014 holder-controlled credential storage",
+      "status": "COMPLIANT",
+      "component": "ACA-Py Holder Agent + Askar wallet",
+      "evidence": "ACA-Py wallet stores VCs locally with encrypted key storage (Askar)",
+      "gap": ""
+    },
+    {
+      "framework": "PCTF",
+      "ref": "PCTF \u00a73.2",
+      "requirement": "Issuer \u2014 authorised entity issues verifiable credentials",
+      "status": "COMPLIANT",
+      "component": "Issuer Agent (ACA-Py Gov + University)",
+      "evidence": "Two issuer agents (government, university) registered on Indy ledger",
+      "gap": ""
+    },
+    {
+      "framework": "PCTF",
+      "ref": "PCTF \u00a73.3",
+      "requirement": "Verifier \u2014 authenticates holder and verifies presented credentials",
+      "status": "COMPLIANT",
+      "component": "Verification Gateway",
+      "evidence": "VG verifies ACA-Py proof + ZKP revocation + threshold token issuance",
+      "gap": ""
+    },
+    {
+      "framework": "PCTF",
+      "ref": "PCTF \u00a73.6",
+      "requirement": "Trust Registry \u2014 lists authorised issuers and verifiers",
+      "status": "PARTIAL",
+      "component": "Hyperledger Indy VDR",
+      "evidence": "Indy ledger stores issuer DID + credential definitions (partial trust registry). Dedicated PCTF Trust Registry with certification status not implemented",
+      "gap": "Formal trust registry with issuer certification status not built"
+    },
+    {
+      "framework": "PCTF",
+      "ref": "PCTF Privacy \u00a74",
+      "requirement": "Privacy by Design \u2014 data minimisation, consent, transparency",
+      "status": "COMPLIANT",
+      "component": "ZKP module + Accumulator + RP Simulator",
+      "evidence": "Selective disclosure + ZKP predicate + minimal VP + nonce anti-replay implement all PCTF Privacy v1.2 requirements",
+      "gap": ""
+    },
+    {
+      "framework": "PCTF",
+      "ref": "PCTF Privacy \u00a74.3",
+      "requirement": "Explicit consent before credential presentation",
+      "status": "PARTIAL",
+      "component": "RP Simulator",
+      "evidence": "RP issues challenge; holder chooses which attributes to include in VP. Explicit UI consent flow not implemented (CLI only)",
+      "gap": "Consent UI not in PoC scope \u2014 required for production wallet"
+    },
+    {
+      "framework": "PCTF",
+      "ref": "PCTF \u00a75",
+      "requirement": "Interoperability with other PCTF-compliant ecosystems",
+      "status": "PARTIAL",
+      "component": "ACA-Py / DIDComm",
+      "evidence": "DIDComm v1 + Anoncreds is PCTF-compatible; DIDComm v2 + W3C VC JSON-LD format not tested for cross-ecosystem use",
+      "gap": "DIDComm v2 upgrade needed for full PCTF interoperability profile"
+    },
+    {
+      "framework": "PCTF",
+      "ref": "PCTF \u00a76",
+      "requirement": "Governance Framework \u2014 documented rules for all participants",
+      "status": "PARTIAL",
+      "component": "Governance Service",
+      "evidence": "k-of-n threshold governance implemented. Formal governance document (roles, policies, SLAs) not written",
+      "gap": "Written governance framework document not in scope for this PoC"
+    }
+  ]
+}

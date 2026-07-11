@@ -1,0 +1,120 @@
+{
+  "summary": {
+    "total": 10,
+    "mitigated": 10,
+    "vulnerable": 0,
+    "score_pct": 100.0
+  },
+  "attacks": [
+    {
+      "id": "ATK-01",
+      "name": "Forged admin JWT \u2014 governance bypass",
+      "attack_type": "GOVERNANCE",
+      "expected_outcome": "Proposal rejected (401/403)",
+      "actual_outcome": "HTTP 403",
+      "mitigated": true,
+      "mitigation_component": "Governance Service / JWT verification",
+      "latency_ms": 26.594200171530247,
+      "notes": "Attacker cannot create revocation proposal without valid admin token"
+    },
+    {
+      "id": "ATK-02",
+      "name": "ZKP nonce replay attack",
+      "attack_type": "NETWORK",
+      "expected_outcome": "Second submission blocked (409)",
+      "actual_outcome": "First: HTTP 200, Replay: HTTP 409",
+      "mitigated": true,
+      "mitigation_component": "Accumulator Service / Redis nonce store",
+      "latency_ms": 13.094399822875857,
+      "notes": "Blocked when Redis is available; RP-layer nonce check is fallback"
+    },
+    {
+      "id": "ATK-03",
+      "name": "Membership witness forgery attempt",
+      "attack_type": "CRYPTOGRAPHIC",
+      "expected_outcome": "Non-membership proof blocked for active member (409)",
+      "actual_outcome": "HTTP 409",
+      "mitigated": true,
+      "mitigation_component": "RSA Accumulator / non-membership witness check",
+      "latency_ms": 14.644999988377094,
+      "notes": "W^p = A (mod n) check makes random witness forgery computationally infeasible"
+    },
+    {
+      "id": "ATK-04",
+      "name": "Stale epoch / epoch rollback attack",
+      "attack_type": "CRYPTOGRAPHIC",
+      "expected_outcome": "epoch_valid=False in verification details",
+      "actual_outcome": "HTTP 200, epoch_valid=False",
+      "mitigated": true,
+      "mitigation_component": "ZKP Verifier / epoch freshness check",
+      "latency_ms": 19.999000011011958,
+      "notes": "Old epoch=624 rejected after accumulator advanced"
+    },
+    {
+      "id": "ATK-05",
+      "name": "Mass revocation wipe attack (7 creds)",
+      "attack_type": "OPERATIONAL",
+      "expected_outcome": "RAPID_REVOCATION fraud alert raised",
+      "actual_outcome": "3 RAPID_REVOCATION alert(s) for attacker issuer",
+      "mitigated": true,
+      "mitigation_component": "Fraud Detector / rapid revocation monitor",
+      "latency_ms": 46.650500036776066,
+      "notes": "Alert threshold: 5 revocations in 60s \u2014 attacker did 7"
+    },
+    {
+      "id": "ATK-06",
+      "name": "ZKP proof hash tampering",
+      "attack_type": "CRYPTOGRAPHIC",
+      "expected_outcome": "hash_valid=False, overall valid=False",
+      "actual_outcome": "hash_valid=False",
+      "mitigated": true,
+      "mitigation_component": "ZKP Verifier / proof_hash integrity check",
+      "latency_ms": 17.22669997252524,
+      "notes": "SHA-256 binding between (commitment, witness_a, witness_d, nonce)"
+    },
+    {
+      "id": "ATK-07",
+      "name": "Unauthenticated credential registration",
+      "attack_type": "GOVERNANCE",
+      "expected_outcome": "Request rejected (401/403)",
+      "actual_outcome": "HTTP 401",
+      "mitigated": true,
+      "mitigation_component": "Accumulator Service / API key auth",
+      "latency_ms": 15.310700051486492,
+      "notes": "Attacker cannot add/revoke credentials without an API key"
+    },
+    {
+      "id": "ATK-08",
+      "name": "Revoke non-existent / already-revoked credential",
+      "attack_type": "OPERATIONAL",
+      "expected_outcome": "404 Not Found",
+      "actual_outcome": "HTTP 404",
+      "mitigated": true,
+      "mitigation_component": "Accumulator Service / member existence check",
+      "latency_ms": 28.427300043404102,
+      "notes": "Prevents ghost revocation entries from corrupting accumulator state"
+    },
+    {
+      "id": "ATK-09",
+      "name": "Predicate proof forgery (age=15 claiming >= 18)",
+      "attack_type": "CRYPTOGRAPHIC",
+      "expected_outcome": "Proof creation rejected (400)",
+      "actual_outcome": "HTTP 400",
+      "mitigated": true,
+      "mitigation_component": "ZKP Prover / predicate validation",
+      "latency_ms": 15.201999805867672,
+      "notes": "Prover verifies predicate holds before generating commitment"
+    },
+    {
+      "id": "ATK-10",
+      "name": "Duplicate credential registration",
+      "attack_type": "OPERATIONAL",
+      "expected_outcome": "409 Conflict",
+      "actual_outcome": "HTTP 409",
+      "mitigated": true,
+      "mitigation_component": "Accumulator Service / membership check",
+      "latency_ms": 15.837399987503886,
+      "notes": "Prevents inflating member set with duplicate primes"
+    }
+  ]
+}

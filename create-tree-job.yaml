@@ -1,0 +1,21 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: create-trillian-tree
+  namespace: ssi-network
+spec:
+  ttlSecondsAfterFinished: 120
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: grpcurl
+          image: fullstorydev/grpcurl:latest
+          command: ["/bin/grpcurl"]
+          args:
+            - "-plaintext"
+            - "-d"
+            - '{"tree":{"tree_state":"ACTIVE","tree_type":"LOG","display_name":"rekor-tree","max_root_duration":"0s"}}'
+            - "trillian-log-server:8091"
+            - "trillian.TrillianAdmin/CreateTree"

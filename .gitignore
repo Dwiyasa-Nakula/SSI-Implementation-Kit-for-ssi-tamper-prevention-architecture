@@ -1,0 +1,24 @@
+kubernetes_secreat.md
+local-von-network.md
+
+.gitignore
+
+# Ignore Kubernetes secrets
+k8s-secrets.yaml
+*.env
+
+Eval/
+src/governance-service/keys
+
+# Local tooling and generated caches
+.claude/
+**/__pycache__/
+*.py[cod]
+
+# Local/private cryptographic material
+keys.json
+
+# External checkout and scratch/backup files
+von-network/
+temp.md
+src/transparency-log/*backup*.txt

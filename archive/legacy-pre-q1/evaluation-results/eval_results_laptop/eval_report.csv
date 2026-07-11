@@ -1,0 +1,44 @@
+section,id,name,type,result,component,latency_ms,notes
+Security §3.5.1,ATK-01,Forged admin JWT — governance bypass,GOVERNANCE,MITIGATED,Governance Service / JWT verification,26.594200171530247,Attacker cannot create revocation proposal without valid admin token
+Security §3.5.1,ATK-02,ZKP nonce replay attack,NETWORK,MITIGATED,Accumulator Service / Redis nonce store,13.094399822875857,Blocked when Redis is available; RP-layer nonce check is fallback
+Security §3.5.1,ATK-03,Membership witness forgery attempt,CRYPTOGRAPHIC,MITIGATED,RSA Accumulator / non-membership witness check,14.644999988377094,W^p = A (mod n) check makes random witness forgery computationally infeasible
+Security §3.5.1,ATK-04,Stale epoch / epoch rollback attack,CRYPTOGRAPHIC,MITIGATED,ZKP Verifier / epoch freshness check,19.999000011011958,Old epoch=624 rejected after accumulator advanced
+Security §3.5.1,ATK-05,Mass revocation wipe attack (7 creds),OPERATIONAL,MITIGATED,Fraud Detector / rapid revocation monitor,46.650500036776066,Alert threshold: 5 revocations in 60s — attacker did 7
+Security §3.5.1,ATK-06,ZKP proof hash tampering,CRYPTOGRAPHIC,MITIGATED,ZKP Verifier / proof_hash integrity check,17.22669997252524,"SHA-256 binding between (commitment, witness_a, witness_d, nonce)"
+Security §3.5.1,ATK-07,Unauthenticated credential registration,GOVERNANCE,MITIGATED,Accumulator Service / API key auth,15.310700051486492,Attacker cannot add/revoke credentials without an API key
+Security §3.5.1,ATK-08,Revoke non-existent / already-revoked credential,OPERATIONAL,MITIGATED,Accumulator Service / member existence check,28.427300043404102,Prevents ghost revocation entries from corrupting accumulator state
+Security §3.5.1,ATK-09,Predicate proof forgery (age=15 claiming >= 18),CRYPTOGRAPHIC,MITIGATED,ZKP Prover / predicate validation,15.201999805867672,Prover verifies predicate holds before generating commitment
+Security §3.5.1,ATK-10,Duplicate credential registration,OPERATIONAL,MITIGATED,Accumulator Service / membership check,15.837399987503886,Prevents inflating member set with duplicate primes
+Decentralisation §3.5.4,DEC-01,k-1=2 signatures insufficient,THRESHOLD_GOVERNANCE,PASS,,44.89580006338656,"After 2 votes, proposal status='UNKNOWN'"
+Decentralisation §3.5.4,DEC-02,Exactly k=3 sigs → execution,THRESHOLD_GOVERNANCE,PASS,,506.54849992133677,Proposal executed after 3 valid votes: True
+Decentralisation §3.5.4,DEC-03,2 validators offline — system operational,FAULT_TOLERANCE,PASS,,26.212400058284402,"Accumulator service healthy with 2 simulated offline validators. epoch=612, members=324"
+Decentralisation §3.5.4,DEC-04,Duplicate validator vote rejected,THRESHOLD_GOVERNANCE,PASS,,17.101200064644217,Second vote from validator_1 returned HTTP 409
+Decentralisation §3.5.4,DEC-05,Accumulator epoch monotonicity,STATE_INTEGRITY,PASS,,1482.1508000604808,"Epochs: [613, 614, 615, 616, 617, 618, 619, 620]… — monotonic=True, strictly_increasing=True"
+Decentralisation §3.5.4,DEC-06,Append-only audit log integrity,STATE_INTEGRITY,PASS,,74.31309996172786,"622 log entries — valid_ops=True, timestamps_monotonic=True"
+Decentralisation §3.5.4,DEC-07,Nakamoto coefficient / decentralisation score,DECENTRALISATION_SCORE,PASS,,0,Nakamoto Coefficient = 3 (attacker needs 3/5 validators). Fault tolerance = 2 node failures.
+Decentralisation §3.5.4,DEC-08,Architectural comparison: this work vs Sovrin baseline,DECENTRALISATION_SCORE,PASS,,13.023499865084887,"4 key architectural improvements over Sovrin documented: threshold governance, ZKP revocation, tamper-evident log, no single controller"
+Performance §3.5.3,PERF-01,Credential ADD to accumulator,BENCHMARK,avg=18.88ms p95=35.28ms CI=±1.26 CV=34.04%,throughput=52.97 ops/s Prf=0.0KB Mem=0.03MB,18.88,stddev=6.43ms Outl=16 Expl=Network/System Jitter
+Performance §3.5.3,PERF-02,Credential REVOKE from accumulator,BENCHMARK,avg=366.79ms p95=410.77ms CI=±4.96 CV=6.9%,throughput=2.73 ops/s Prf=0.0KB Mem=0.03MB,366.79,stddev=25.31ms Outl=0 Expl=None
+Performance §3.5.3,PERF-03,Membership witness computation,BENCHMARK,avg=294.52ms p95=312.84ms CI=±2.67 CV=4.63%,throughput=3.4 ops/s Prf=0.0KB Mem=0.03MB,294.52,stddev=13.63ms Outl=1 Expl=Network/System Jitter
+Performance §3.5.3,PERF-04,Non-membership (Bezout) witness computation,BENCHMARK,avg=297.22ms p95=314.87ms CI=±2.25 CV=3.86%,throughput=3.36 ops/s Prf=0.0KB Mem=0.03MB,297.22,stddev=11.46ms Outl=2 Expl=Network/System Jitter
+Performance §3.5.3,PERF-05,ZKP non-membership proof CREATE,BENCHMARK,avg=297.89ms p95=311.9ms CI=±2.41 CV=4.13%,throughput=3.36 ops/s Prf=0.95KB Mem=0.03MB,297.89,stddev=12.29ms Outl=1 Expl=Network/System Jitter
+Performance §3.5.3,PERF-06,ZKP non-membership proof VERIFY (end-to-end),BENCHMARK,avg=318.32ms p95=336.77ms CI=±2.42 CV=3.89%,throughput=3.14 ops/s Prf=0.95KB Mem=0.03MB,318.32,stddev=12.37ms Outl=3 Expl=Network/System Jitter
+Performance §3.5.3,PERF-07,Predicate ZKP CREATE (age >= 18),BENCHMARK,avg=18.45ms p95=31.36ms CI=±1.5 CV=41.45%,throughput=54.2 ops/s Prf=0.06KB Mem=0.03MB,18.45,stddev=7.65ms Outl=1 Expl=Network/System Jitter
+Performance §3.5.3,PERF-08,Predicate ZKP VERIFY,BENCHMARK,avg=16.13ms p95=30.06ms CI=±1.13 CV=35.68%,throughput=62.0 ops/s Prf=0.06KB Mem=0.03MB,16.13,stddev=5.76ms Outl=14 Expl=Network/System Jitter
+Performance §3.5.3,PERF-09,Accumulator state fetch (VDR read),BENCHMARK,avg=16.74ms p95=32.07ms CI=±1.32 CV=40.11%,throughput=59.72 ops/s Prf=0.0KB Mem=0.02MB,16.74,stddev=6.72ms Outl=20 Expl=Network/System Jitter
+Performance §3.5.3,PERF-10,Full round-trip (challenge → proof → verify → state),BENCHMARK,avg=333.41ms p95=351.62ms CI=±8.15 CV=3.94%,throughput=3.0 ops/s Prf=0.98KB Mem=0.03MB,333.41,stddev=13.15ms Outl=0 Expl=None
+RP Simulator §3.1.1.2,ACC-ADD,happy_path,RP_FLOW,PASS,,0,Issuer registers credential (not in revocation accumulator)
+RP Simulator §3.1.1.2,RP-CHALLENGE,happy_path,RP_FLOW,PASS,,0.03709993325173855,RP issued nonce (len=64)
+RP Simulator §3.1.1.2,ZKP-CREATE,happy_path,RP_FLOW,PASS,,0,ZKP non-membership proof created
+RP Simulator §3.1.1.2,PRED-PROOF,happy_path,RP_FLOW,PASS,,0,Predicate proof: age=25 >= 18 (value hidden)
+RP Simulator §3.1.1.2,VP-BUILD,happy_path,RP_FLOW,PASS,,0.014200108125805855,"VP built, 2 attrs disclosed (age hidden)"
+RP Simulator §3.1.1.2,NONCE-CHECK,happy_path,RP_FLOW,PASS,,0.022300053387880325,"Nonce valid: {'valid': True, 'age_seconds': 0.252}"
+RP Simulator §3.1.1.2,VG-VERIFY,happy_path,RP_FLOW,PASS,,2245.519299991429,VG responded HTTP 200 — ZKP verified: True
+RP Simulator §3.1.1.2,TOKEN-RETRIEVE,happy_path,RP_FLOW,SKIP,,25.079100159928203,Token not yet available (webhook async) — expected in PoC
+RP Simulator §3.1.1.2,RP-NONCE-REUSE,anti_replay,RP_FLOW,PASS,,0.0036999117583036423,RP blocked replay: reason=NONCE_ALREADY_USED — REPLAY ATTACK DETECTED
+RP Simulator §3.1.1.2,ACC-REPLAY-BLOCK,anti_replay,RP_FLOW,PASS,,32.17059979215264,Accumulator blocked nonce replay (Redis)
+RP Simulator §3.1.1.2,ATTRS-HIDDEN,selective_disclosure,RP_FLOW,PASS,,0.00700005330145359,"VP exposes only: ['degree'] — hidden: ['name', 'date_of_birth', 'gpa', 'student_id']"
+RP Simulator §3.1.1.2,PREDICATE-GPA,selective_disclosure,RP_FLOW,PASS,,0,Proved GPA >= 3.0 (actual=3.8) — value not revealed to verifier
+RP Simulator §3.1.1.2,REVOKE-OP,revoked_cred,RP_FLOW,PASS,,242.88039980456233,Credential revoked from accumulator
+RP Simulator §3.1.1.2,MEMBERSHIP-BLOCKED,revoked_cred,RP_FLOW,PASS,,30.256400117650628,Membership witness correctly unavailable after revocation (HTTP 404)
+RP Simulator §3.1.1.2,NONCE-TTL,expired_challenge,RP_FLOW,PASS,,0.003600027412176132,"Expired nonce rejected: {'valid': False, 'reason': 'NONCE_EXPIRED', 'age_seconds': 600.0}"

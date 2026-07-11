@@ -1,0 +1,140 @@
+{
+  "summary": {
+    "total": 8,
+    "passed": 8,
+    "partial": 0,
+    "failed": 0,
+    "strong_privacy_count": 8
+  },
+  "results": [
+    {
+      "id": "PRI-01",
+      "property": "Selective disclosure",
+      "claim": "Verifier learns only the attributes explicitly disclosed by the holder",
+      "method": "Build VP with 2-of-6 attributes; verify hidden attrs absent from VP object",
+      "result": "PASS",
+      "privacy_level": "STRONG",
+      "evidence": "VP contains ['degree', 'university']. Hidden: ['name', 'date_of_birth', 'nik', 'gpa']. Leaked fields: none.",
+      "latency_ms": 0.03360002301633358,
+      "notes": "In production: ACA-Py present-proof protocol enforces selective disclosure at the Indy/Anoncreds layer using attribute-level hiding."
+    },
+    {
+      "id": "PRI-02",
+      "property": "ZKP non-membership \u2014 credential hash hiding",
+      "claim": "Verifier receives (a, d, prime_x) only \u2014 never the credential hash",
+      "method": "Generate ZKP proof; inspect bundle for cred_hash leakage",
+      "result": "PASS",
+      "privacy_level": "STRONG",
+      "evidence": "Proof keys: ['proof_type', 'commitment', 'witness_a', 'witness_d', 'prime_x', 'accumulator_epoch', 'nonce', 'proof_hash', 'timestamp', '_note']. cred_hash present in proof: False. has witness_a: True, witness_d: True, prime_x: True.",
+      "latency_ms": 233.12249989248812,
+      "notes": "The Bezout identity maps cred_hash \u2192 prime_x internally. prime_x is transmitted but is a 128-bit prime with no reverse mapping to the original credential without the accumulator's private state."
+    },
+    {
+      "id": "PRI-03",
+      "property": "Attribute predicate \u2014 value hiding",
+      "claim": "Verifier learns age >= 18 only; actual age (25) not revealed",
+      "method": "Generate predicate proof; verify actual_value absent from bundle",
+      "result": "PASS",
+      "privacy_level": "STRONG",
+      "evidence": "Proof keys: ['proof_type', 'attribute', 'predicate', 'threshold', 'commitment', 'proof', 'nonce', 'valid', '_production_note']. attribute_value field present: False. threshold 18 present: True.",
+      "latency_ms": 13.016300043091178,
+      "notes": "PoC uses commitment-based hiding. Production replacement: Bulletproofs range proof removes the prover-trust assumption entirely."
+    },
+    {
+      "id": "PRI-04",
+      "property": "Unlinkability across presentations",
+      "claim": "Two presentations of the same credential cannot be correlated by a verifier",
+      "method": "Generate 2 proofs for same cred; verify commitment and proof_hash differ",
+      "result": "PASS",
+      "privacy_level": "STRONG",
+      "evidence": "commitment differs: True. proof_hash differs: True. nonce differs: True. witness_a same (expected, Bezout is deterministic): False.",
+      "latency_ms": 233.8245001155883,
+      "notes": "Commitments use fresh randomness per proof \u2014 unlinkable. witness_a/witness_d are deterministic from (cred_hash, accumulator_state). Production note: BLS accumulators or rerandomisable commitments would make witness_a/d also unlinkable."
+    },
+    {
+      "id": "PRI-05",
+      "property": "Anti-correlation \u2014 accumulator root opacity",
+      "claim": "Accumulator root change does not reveal which credential was added",
+      "method": "Add cred, compare old/new root; check root contains no hash substring",
+      "result": "PASS",
+      "privacy_level": "STRONG",
+      "evidence": "Root changed: True. Epoch incremented (622\u2192623): True. Root leaks hash prefix: False.",
+      "latency_ms": 30.60840000398457,
+      "notes": "RSA accumulator root is A = g^(p1*p2*...*pk) mod n. Adding one prime multiplies into the exponent \u2014 the new root is computationally indistinguishable from a random QR mod n."
+    },
+    {
+      "id": "PRI-06",
+      "property": "Commitment binding",
+      "claim": "Holder cannot change committed attribute value after proof is created",
+      "method": "Create predicate proof; tamper commitment; verify detection",
+      "result": "PASS",
+      "privacy_level": "STRONG",
+      "evidence": "Original proof valid. Tampered proof: HTTP 200, valid=False.",
+      "latency_ms": 30.93399992212653,
+      "notes": "Commitment C = SHA-256(name:value:randomness:nonce). Proof P = SHA-256(C:predicate:threshold:nonce). Changing C invalidates P \u2014 the binding is SHA-256 preimage resistance."
+    },
+    {
+      "id": "PRI-07",
+      "property": "Nonce freshness and entropy",
+      "claim": "Each RP challenge is unique and cryptographically random (\u2265256 bits)",
+      "method": "Generate 20 nonces; check uniqueness and min length",
+      "result": "PASS",
+      "privacy_level": "STRONG",
+      "evidence": "20 nonces generated. Unique: True. Min length: 64 hex chars (256 bits). Entropy OK (\u226564 chars): True.",
+      "latency_ms": 0.01859990879893303,
+      "notes": "Uses Python secrets.token_hex(32) \u2014 CSPRNG backed by OS /dev/urandom. RP stores nonce with a 5-minute TTL; after consumption it is blacklisted."
+    },
+    {
+      "id": "PRI-08",
+      "property": "Minimal disclosure",
+      "claim": "VP contains exactly the attributes requested \u2014 no extras",
+      "method": "Build VP for 1-attr request; verify no unrequested attrs present",
+      "result": "PASS",
+      "privacy_level": "STRONG",
+      "evidence": "Requested: ['degree']. VP disclosed: ['degree']. Extra attrs: none.",
+      "latency_ms": 0.002200016751885414,
+      "notes": "In production: ACA-Py present-proof restricts the proof to only the attributes in the proof-request. Holder wallet cannot include extra attributes even if desired."
+    }
+  ],
+  "comparison": {
+    "description": "Privacy property comparison: This SSI implementation vs centralised identity (e-KTP portal) vs federated identity (OAuth2/OIDC)",
+    "properties": [
+      {
+        "property": "Selective disclosure",
+        "centralised": "NO \u2014 full profile sent to each SP",
+        "federated_oidc": "PARTIAL \u2014 scope-based, IdP sees all",
+        "this_work": "YES \u2014 attribute-level, verifier sees only disclosed"
+      },
+      {
+        "property": "Credential hash hiding",
+        "centralised": "N/A",
+        "federated_oidc": "N/A",
+        "this_work": "YES \u2014 ZKP non-membership; verifier sees (a,d,p_x) only"
+      },
+      {
+        "property": "Attribute value hiding",
+        "centralised": "NO \u2014 raw values transmitted",
+        "federated_oidc": "NO \u2014 claim values in JWT",
+        "this_work": "YES \u2014 predicate proof; only threshold result revealed"
+      },
+      {
+        "property": "Unlinkability",
+        "centralised": "NO \u2014 same ID across services",
+        "federated_oidc": "NO \u2014 IdP can correlate all sessions",
+        "this_work": "PARTIAL \u2014 commitment randomised; witness deterministic"
+      },
+      {
+        "property": "No central identity store",
+        "centralised": "NO \u2014 all data at SP/IdP",
+        "federated_oidc": "NO \u2014 IdP holds master profile",
+        "this_work": "YES \u2014 holder wallet; VDR stores only DID + acc root"
+      },
+      {
+        "property": "Revocation privacy",
+        "centralised": "NO \u2014 revocation list reveals user index",
+        "federated_oidc": "NO \u2014 token invalidation is linkable",
+        "this_work": "YES \u2014 accumulator non-membership; no credential index"
+      }
+    ]
+  }
+}

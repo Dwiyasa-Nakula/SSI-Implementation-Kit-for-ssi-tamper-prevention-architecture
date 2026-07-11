@@ -1,0 +1,115 @@
+{
+  "config": {
+    "threshold_k": 3,
+    "n_validators": 5
+  },
+  "summary": {
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0
+  },
+  "results": [
+    {
+      "id": "DEC-01",
+      "name": "k-1=2 signatures insufficient",
+      "category": "THRESHOLD_GOVERNANCE",
+      "passed": true,
+      "finding": "After 2 votes, proposal status='UNKNOWN'",
+      "latency_ms": 44.89580006338656,
+      "notes": "Requires 3-of-5 \u2014 2 must not execute"
+    },
+    {
+      "id": "DEC-02",
+      "name": "Exactly k=3 sigs \u2192 execution",
+      "category": "THRESHOLD_GOVERNANCE",
+      "passed": true,
+      "finding": "Proposal executed after 3 valid votes: True",
+      "latency_ms": 506.54849992133677,
+      "notes": "k=3-of-n=5 threshold met"
+    },
+    {
+      "id": "DEC-03",
+      "name": "2 validators offline \u2014 system operational",
+      "category": "FAULT_TOLERANCE",
+      "passed": true,
+      "finding": "Accumulator service healthy with 2 simulated offline validators. epoch=612, members=324",
+      "latency_ms": 26.212400058284402,
+      "notes": "Threshold k=3 requires only 3/5 validators. System tolerates up to 2 failures."
+    },
+    {
+      "id": "DEC-04",
+      "name": "Duplicate validator vote rejected",
+      "category": "THRESHOLD_GOVERNANCE",
+      "passed": true,
+      "finding": "Second vote from validator_1 returned HTTP 409",
+      "latency_ms": 17.101200064644217,
+      "notes": "Prevents single validator inflating vote count to reach threshold alone"
+    },
+    {
+      "id": "DEC-05",
+      "name": "Accumulator epoch monotonicity",
+      "category": "STATE_INTEGRITY",
+      "passed": true,
+      "finding": "Epochs: [613, 614, 615, 616, 617, 618, 619, 620]\u2026 \u2014 monotonic=True, strictly_increasing=True",
+      "latency_ms": 1482.1508000604808,
+      "notes": "Epoch must never decrease (tamper-evident append-only log)"
+    },
+    {
+      "id": "DEC-06",
+      "name": "Append-only audit log integrity",
+      "category": "STATE_INTEGRITY",
+      "passed": true,
+      "finding": "622 log entries \u2014 valid_ops=True, timestamps_monotonic=True",
+      "latency_ms": 74.31309996172786,
+      "notes": "Log must only contain ADD/REVOKE; timestamps must not decrease"
+    },
+    {
+      "id": "DEC-07",
+      "name": "Nakamoto coefficient / decentralisation score",
+      "category": "DECENTRALISATION_SCORE",
+      "passed": true,
+      "finding": "Nakamoto Coefficient = 3 (attacker needs 3/5 validators). Fault tolerance = 2 node failures.",
+      "latency_ms": 0,
+      "notes": "NC=3 \u2014 comparable to: Sovrin (NC\u22481, Stewards controlled), Bitcoin (NC\u22483 mining pools). Higher = more decentralised."
+    },
+    {
+      "id": "DEC-08",
+      "name": "Architectural comparison: this work vs Sovrin baseline",
+      "category": "DECENTRALISATION_SCORE",
+      "passed": true,
+      "finding": "4 key architectural improvements over Sovrin documented: threshold governance, ZKP revocation, tamper-evident log, no single controller",
+      "latency_ms": 13.023499865084887,
+      "notes": "Ref: Giannopoulou (2023), Schardong & Custodio (2022)"
+    }
+  ],
+  "extra": {
+    "dec_07": {
+      "nakamoto_coefficient": 3,
+      "n_validators": 5,
+      "threshold_k": 3,
+      "fault_tolerance": 2,
+      "decentralisation_ratio": 0.6
+    },
+    "dec_08": {
+      "system": "This SSI Implementation",
+      "vs_sovrin": {
+        "revocation_control": {
+          "sovrin": "Single Sovrin Foundation controls governance framework",
+          "this_work": "k-of-n=3/5 threshold \u2014 no single controller"
+        },
+        "validator_model": {
+          "sovrin": "Permissioned Stewards selected by Foundation",
+          "this_work": "Multi-validator with Ed25519 threshold signatures"
+        },
+        "revocation_privacy": {
+          "sovrin": "Revocation list reveals credential indices (linkable)",
+          "this_work": "Cryptographic accumulator \u2014 non-membership ZKP (unlinkable)"
+        },
+        "audit_trail": {
+          "sovrin": "Ledger audit but no tamper-evident transparency log",
+          "this_work": "Merkle-tree transparency log (Trillian/Rekor) \u2014 tamper-evident"
+        }
+      }
+    }
+  }
+}
