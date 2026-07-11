@@ -25,6 +25,8 @@ const ACCUMULATOR_URL = process.env.ACCUMULATOR_URL || 'http://localhost:8080';
 const ACCUMULATOR_GOVERNANCE_KEY =
     process.env.ACCUMULATOR_GOVERNANCE_KEY || 'dev-governance-key-1';
 const ISSUER_ADMIN_URL = process.env.ISSUER_ADMIN_URL || 'http://localhost:8001';
+const CUSTOM_ACCUMULATOR_SHADOW =
+    process.env.CUSTOM_ACCUMULATOR_SHADOW === 'true';
 const REDIS_URL = process.env.REDIS_URL || 'redis://localhost:6379';
 const JWT_SECRET = process.env.JWT_SECRET;
 const PROPOSAL_TTL_SECONDS = Number.parseInt(
@@ -175,8 +177,11 @@ function validateRevocationPayload(payload) {
     if (!payload || typeof payload !== 'object') {
         return 'payload is required';
     }
-    if (typeof payload.cred_hash !== 'string' || payload.cred_hash.length < 16) {
-        return 'payload.cred_hash must be at least 16 characters';
+    if (typeof payload.rev_reg_id !== 'string' || !payload.rev_reg_id) {
+        return 'payload.rev_reg_id is required for native AnonCreds revocation';
+    }
+    if (typeof payload.cred_rev_id !== 'string' || !payload.cred_rev_id) {
+        return 'payload.cred_rev_id is required for native AnonCreds revocation';
     }
     if (typeof payload.issuer_id !== 'string' || !payload.issuer_id) {
         return 'payload.issuer_id is required';
@@ -189,38 +194,41 @@ async function executeProposal(proposal) {
         return { simulated: true, action: proposal.action };
     }
 
-    const response = await axios.post(
-        `${ACCUMULATOR_URL}/accumulator/revoke`,
+    // The mature AnonCreds CL accumulator implementation in ACA-Py is the
+    // authoritative status mechanism. Governance authorizes the operation;
+    // it does not reimplement accumulator cryptography.
+    const issuerResponse = await axios.post(
+        `${ISSUER_ADMIN_URL}/revocation/revoke`,
         {
-            cred_hash: proposal.payload.cred_hash,
-            issuer_id: proposal.payload.issuer_id,
-            reason: proposal.payload.reason || null,
-            proposal_id: proposal.id
+            rev_reg_id: proposal.payload.rev_reg_id,
+            cred_rev_id: proposal.payload.cred_rev_id,
+            publish: true
         },
-        {
-            timeout: 8000,
-            headers: {
-                'Content-Type': 'application/json',
-                'x-governance-key': ACCUMULATOR_GOVERNANCE_KEY
-            }
-        }
+        { timeout: 15000 }
     );
 
-    const execution = { accumulator: response.data };
+    const execution = { anoncredsRevocation: issuerResponse.data };
 
-    // Optional ACA-Py revocation for credentials backed by an Indy revocation
-    // registry. The custom accumulator remains the mandatory status mechanism.
-    if (proposal.payload.rev_reg_id && proposal.payload.cred_rev_id) {
-        const issuerResponse = await axios.post(
-            `${ISSUER_ADMIN_URL}/revocation/revoke`,
+    // Temporary migration telemetry only. This state is never accepted by a
+    // verifier and may be removed after migration measurements are complete.
+    if (CUSTOM_ACCUMULATOR_SHADOW && proposal.payload.cred_hash) {
+        const shadowResponse = await axios.post(
+            `${ACCUMULATOR_URL}/accumulator/revoke`,
             {
-                rev_reg_id: proposal.payload.rev_reg_id,
-                cred_rev_id: proposal.payload.cred_rev_id,
-                publish: true
+                cred_hash: proposal.payload.cred_hash,
+                issuer_id: proposal.payload.issuer_id,
+                reason: proposal.payload.reason || null,
+                proposal_id: proposal.id
             },
-            { timeout: 8000 }
+            {
+                timeout: 8000,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-governance-key': ACCUMULATOR_GOVERNANCE_KEY
+                }
+            }
         );
-        execution.issuer = issuerResponse.data;
+        execution.legacyShadow = shadowResponse.data;
     }
 
     return execution;

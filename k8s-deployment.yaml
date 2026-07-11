@@ -902,14 +902,25 @@ items:
                   value: "http://rekor-server:3000"
                 - name: ACCUMULATOR_URL
                   value: "http://accumulator-service:8080"
-                - name: GOVERNANCE_URL
-                  value: "http://governance-service:3000"
-                - name: VG_THRESHOLD
-                  value: "3"
                 - name: NODE_ID
                   valueFrom:
                     fieldRef:
                       fieldPath: metadata.name
+                - name: FROST_SIGNER_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: ssi-secrets
+                      key: FROST_SIGNER_URL
+                - name: FROST_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: ssi-secrets
+                      key: FROST_KEY_ID
+                - name: FROST_GROUP_PUBLIC_KEY_B64
+                  valueFrom:
+                    secretKeyRef:
+                      name: ssi-secrets
+                      key: FROST_GROUP_PUBLIC_KEY_B64
                 - name: REDIS_PASSWORD
                   valueFrom:
                     secretKeyRef:

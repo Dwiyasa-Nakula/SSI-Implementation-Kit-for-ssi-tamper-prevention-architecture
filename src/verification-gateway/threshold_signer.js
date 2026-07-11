@@ -1,346 +1,123 @@
-// ThresholdSigner class: 
-// - builds a VerificationClaim, 
-// - signs it locally, 
-// - collects remote partial signatures from the Governance Service (or falls back to synthetic sigs for PoC), 
-// - then assembles a JWT containing all k-of-n signatures. 
-// - Includes a static verifyToken() for Relying Parties.
-
 /**
- * Threshold Signature Module — Verification Gateway
+ * FROST threshold-signing adapter.
  *
- * Implements k-of-n multi-signature scheme for verification result tokens.
+ * Cryptographic operations, DKG, refresh, and share repair deliberately live
+ * outside this process. The configured signer must use the audited Zcash
+ * Foundation FROST implementation. This adapter only constructs a JWS signing
+ * input, asks the signer group to sign it, and verifies the resulting ordinary
+ * Ed25519 signature against a pinned group public key.
  *
- * Architecture:
- *   After ACA-Py confirms a proof is VALID, the VG must issue a signed
- *   "Verification Token" to the Relying Party (RP).  A token signed by
- *   ONE node could be forged if that node is compromised.  Instead we
- *   require k-of-n validator nodes to independently sign the same claim.
- *
- * Protocol (k-of-n multi-signature, Ed25519):
- *   1. VG builds a VerificationClaim (exchange_id, result, exp, …).
- *   2. VG signs the claim with its own key  →  partial_sig[0]
- *   3. VG calls /sign-claim on the Governance Service for each validator.
- *   4. Governance Service collects validator signatures.
- *   5. After k valid signatures are collected, VG assembles the token.
- *   6. Token embeds all partial signatures — any RP can verify k-of-n.
- *
- * Production path:  Replace multi-sig with BLS threshold signatures
- *   (e.g., threshold-bls library) for signature aggregation.
- *   This PoC uses independent Ed25519 signatures to demonstrate the
- *   governance model clearly.
- *
- * @module threshold_signer
+ * There is no local, HMAC, single-signer, or synthetic fallback. An unavailable
+ * threshold signer therefore stops token issuance instead of weakening it.
  */
 
 const crypto = require('crypto');
-const jwt    = require('jsonwebtoken');
-const axios  = require('axios');
 
-// ---------------------------------------------------------------------------
-// ThresholdSigner class
-// ---------------------------------------------------------------------------
+function b64url(value) {
+  return Buffer.from(value).toString('base64url');
+}
+
+function decodeJsonPart(part, name) {
+  try {
+    return JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
+  } catch (_) {
+    throw new Error(`Malformed JWS ${name}`);
+  }
+}
 
 class ThresholdSigner {
-  /**
-   * @param {Object} opts
-   * @param {string}   opts.nodeId          - This VG node's identifier
-   * @param {Object}   opts.privateKey      - Node's Ed25519/RSA private key (crypto.KeyObject)
-   * @param {Object}   opts.publicKey       - Node's public key  (crypto.KeyObject)
-   * @param {Array}    opts.validators       - [{id, publicKey, signEndpoint}]
-   * @param {number}   opts.threshold        - k (minimum signatures required)
-   * @param {string}   opts.governanceUrl    - Base URL of the Governance Service
-   * @param {string}   opts.jwtSecret        - Fallback JWT signing secret
-   */
-  constructor({ nodeId, privateKey, publicKey, validators, threshold, governanceUrl, jwtSecret }) {
-    this.nodeId        = nodeId;
-    this.privateKey    = privateKey;
-    this.publicKey     = publicKey;
-    this.validators    = validators || [];   // [{id, publicKey, signEndpoint}]
-    this.threshold     = threshold  || 3;
-    this.governanceUrl = governanceUrl;
-    this.jwtSecret     = jwtSecret;
+  constructor({ signerUrl, groupPublicKey, keyId, timeoutMs = 10000, httpClient }) {
+    if (!signerUrl) throw new Error('FROST_SIGNER_URL is required');
+    if (!groupPublicKey) throw new Error('FROST_GROUP_PUBLIC_KEY is required');
+    if (!keyId) throw new Error('FROST_KEY_ID is required');
+
+    this.signerUrl = signerUrl.replace(/\/$/, '');
+    this.groupPublicKey = crypto.createPublicKey(groupPublicKey);
+    this.keyId = keyId;
+    this.timeoutMs = timeoutMs;
+    this.httpClient = httpClient || require('axios');
   }
 
-  // ── Claim construction ────────────────────────────────────────────────────
-
-  /**
-   * Build a VerificationClaim from ACA-Py proof data.
-   *
-   * @param {Object} verificationData
-   * @returns {Object} claim
-   */
   buildClaim(verificationData) {
     const now = Math.floor(Date.now() / 1000);
     return {
-      jti:                 crypto.randomUUID(),
-      iat:                 now,
-      exp:                 now + 3600,          // valid 1 hour
-      iss:                 `vg-node-${this.nodeId}`,
-      type:                'VERIFICATION_RESULT',
-      exchange_id:         verificationData.exchangeId,
-      result:              verificationData.result,          // 'VALID' | 'INVALID'
-      subject_did:         verificationData.subjectDid  || null,
-      issuer_did:          verificationData.issuerDid   || null,
-      schema_id:           verificationData.schemaId    || null,
-      attributes_verified: verificationData.attrs       || [],
-      threshold_required:  this.threshold,
-      accumulator_epoch:   verificationData.accumulatorEpoch || null,
-      zkp_verified:        verificationData.zkpVerified || false,
+      jti: crypto.randomUUID(),
+      iat: now,
+      exp: now + 300,
+      iss: 'ssi-verification-gateway',
+      aud: verificationData.audience || 'ssi-relying-party',
+      type: 'VERIFICATION_RESULT',
+      exchange_id: verificationData.exchangeId,
+      result: verificationData.result,
+      anoncreds_verified: verificationData.anoncredsVerified === true,
+      non_revocation_verified: verificationData.nonRevocationVerified === true,
+      revocation_timestamp: verificationData.revocationTimestamp || null,
     };
   }
 
-  // ── Partial signing ───────────────────────────────────────────────────────
+  async issueToken(verificationData) {
+    const claim = this.buildClaim(verificationData);
+    const header = { alg: 'EdDSA', typ: 'JWT', kid: this.keyId };
+    const signingInput = `${b64url(JSON.stringify(header))}.${b64url(JSON.stringify(claim))}`;
 
-  /**
-   * Sign a claim with THIS node's private key.
-   * Returns a partial signature object.
-   *
-   * Message bound:  SHA-256( jti || exchange_id || result || exp )
-   * Binding the message to the claim's immutable identity fields
-   * prevents signature transplantation.
-   */
-  signClaim(claim) {
-    const msgObj = {
-      jti:         claim.jti,
-      exchange_id: claim.exchange_id,
-      result:      claim.result,
-      exp:         claim.exp,
-    };
-    const msgBuf   = Buffer.from(JSON.stringify(msgObj));
-    if (typeof this.privateKey === 'string') {
-      const signature = crypto
-        .createHmac('sha256', `${this.jwtSecret}-node-${this.nodeId}`)
-        .update(msgBuf)
-        .digest('base64');
+    const response = await this.httpClient.post(
+      `${this.signerUrl}/v1/sign`,
+      {
+        key_id: this.keyId,
+        request_id: claim.jti,
+        purpose: 'ssi-verification-result-v1',
+        message_b64: Buffer.from(signingInput, 'utf8').toString('base64'),
+      },
+      { timeout: this.timeoutMs, headers: { 'Content-Type': 'application/json' } }
+    );
 
-      return {
-        validator_id: this.nodeId,
-        signature,
-        message_b64: msgBuf.toString('base64'),
-        signed_at: Date.now(),
-        synthetic: true,
-      };
+    if (response.data.key_id !== this.keyId) {
+      throw new Error('Threshold signer returned an unexpected key_id');
     }
-
-    const sigBuf = crypto.sign(null, msgBuf, this.privateKey);
+    const signature = Buffer.from(response.data.signature_b64 || '', 'base64');
+    if (signature.length !== 64) {
+      throw new Error('Threshold signer returned a malformed Ed25519 signature');
+    }
+    if (!crypto.verify(null, Buffer.from(signingInput), this.groupPublicKey, signature)) {
+      throw new Error('Threshold signer returned a signature that fails group-key verification');
+    }
 
     return {
-      validator_id:   this.nodeId,
-      signature:      sigBuf.toString('base64'),
-      message_b64:    msgBuf.toString('base64'),
-      signed_at:      Date.now(),
+      token: `${signingInput}.${signature.toString('base64url')}`,
+      claim,
+      signature: {
+        scheme: 'FROST-Ed25519-SHA512-v1',
+        key_id: this.keyId,
+        key_epoch: response.data.key_epoch,
+        participants: response.data.participants,
+      },
     };
   }
 
-  // ── Collecting remote partial signatures ─────────────────────────────────
-
-  /**
-   * Request a partial signature from the Governance Service.
-   * The Governance Service forwards the claim to each validator node
-   * and returns their Ed25519 signatures.
-   *
-   * Falls back to synthetic signatures if Governance Service is unavailable
-   * (simulation mode for PoC testing).
-   *
-   * @param {Object} claim
-   * @returns {Promise<Array>} Array of partial signature objects
-   */
-  async collectRemoteSignatures(claim) {
-    if (!this.governanceUrl) {
-      return this._syntheticSignatures(claim);
-    }
-
+  static verifyToken(token, groupPublicKey, expectedKeyId) {
     try {
-      const resp = await axios.post(
-        `${this.governanceUrl}/sign-claim`,
-        { claim, threshold: this.threshold },
-        {
-          timeout: 5000,
-          headers: { 'Content-Type': 'application/json' },
-        }
+      if (!groupPublicKey) throw new Error('FROST group public key is not configured');
+      const parts = token.split('.');
+      if (parts.length !== 3) throw new Error('Malformed compact JWS');
+
+      const header = decodeJsonPart(parts[0], 'header');
+      const claims = decodeJsonPart(parts[1], 'payload');
+      if (header.alg !== 'EdDSA') throw new Error('Unexpected JWS algorithm');
+      if (expectedKeyId && header.kid !== expectedKeyId) throw new Error('Unexpected key id');
+      if (claims.type !== 'VERIFICATION_RESULT') throw new Error('Unexpected token type');
+      if (!Number.isInteger(claims.exp) || claims.exp < Math.floor(Date.now() / 1000)) {
+        throw new Error('Token expired');
+      }
+
+      const valid = crypto.verify(
+        null,
+        Buffer.from(`${parts[0]}.${parts[1]}`),
+        crypto.createPublicKey(groupPublicKey),
+        Buffer.from(parts[2], 'base64url')
       );
-      return resp.data.signatures || [];
-    } catch (err) {
-      console.warn(`[ThresholdSigner] Governance sign-claim failed: ${err.message}; using synthetic sigs`);
-      return this._syntheticSignatures(claim);
-    }
-  }
-
-  /**
-   * Synthetic signature simulation for PoC when validators are unavailable.
-   * Each synthetic sig is a deterministic HMAC — verifiable in testing.
-   */
-  _syntheticSignatures(claim) {
-    const msgBuf = Buffer.from(JSON.stringify({
-      jti: claim.jti, exchange_id: claim.exchange_id,
-      result: claim.result, exp: claim.exp,
-    }));
-
-    return Array.from({ length: this.threshold }, (_, i) => ({
-      validator_id:  `synthetic-validator-${i + 1}`,
-      signature:     crypto
-                       .createHmac('sha256', `${this.jwtSecret}-validator-${i + 1}`)
-                       .update(msgBuf)
-                       .digest('base64'),
-      message_b64:   msgBuf.toString('base64'),
-      signed_at:     Date.now(),
-      synthetic:     true,
-      _note:         'PoC simulation — replace with real Ed25519 validator key',
-    }));
-  }
-
-  // ── Token assembly ────────────────────────────────────────────────────────
-
-  /**
-   * Assemble the final threshold-signed verification token.
-   *
-   * The token is a JWT whose payload carries:
-   *   - All claim fields
-   *   - threshold_signatures: k partial signatures from validators
-   *
-   * The JWT itself is signed by this VG node's key as the outer envelope.
-   * Any RP can verify by:
-   *   1. Verifying the outer JWT signature (this VG node's key)
-   *   2. Checking threshold_signatures has >= k valid Ed25519 signatures
-   *
-   * @param {Object} claim
-   * @param {Array}  partialSigs   - at least k items
-   * @returns {string} signed JWT
-   */
-  assembleToken(claim, partialSigs) {
-    if (partialSigs.length < this.threshold) {
-      throw new Error(
-        `Insufficient partial signatures: ${partialSigs.length} < ${this.threshold}`
-      );
-    }
-
-    const payload = {
-      ...claim,
-      threshold_signatures: partialSigs.map(ps => ({
-        validator_id: ps.validator_id,
-        signature:    ps.signature,
-        signed_at:    ps.signed_at,
-        synthetic:    ps.synthetic || false,
-      })),
-      signature_count: partialSigs.length,
-      threshold_met:   true,
-    };
-
-    // Outer JWT signed by this VG node
-    return jwt.sign(payload, this.jwtSecret, {
-      algorithm:   'HS256',
-      noTimestamp: true,   // timestamps are already in the claim
-    });
-  }
-
-  // ── Full pipeline ─────────────────────────────────────────────────────────
-
-  /**
-   * End-to-end: build claim → sign locally → collect remote sigs → assemble.
-   *
-   * @param {Object} verificationData
-   * @returns {Promise<{token: string, claim: Object, signatures: Array}>}
-   */
-  async issueToken(verificationData) {
-    const claim         = this.buildClaim(verificationData);
-    const localSig      = this.signClaim(claim);
-    const remoteSigs    = await this.collectRemoteSignatures(claim);
-    const allSigs       = [localSig, ...remoteSigs].slice(0, this.threshold + 2);
-    const token         = this.assembleToken(claim, allSigs);
-
-    return { token, claim, signatures: allSigs };
-  }
-
-  // ── Static verification helper (for RP) ───────────────────────────────────
-
-  /**
-   * Verify a threshold token.
-   * Called by Relying Parties to validate the token.
-   *
-   * @param {string} token         - JWT string
-   * @param {string} jwtSecret     - Outer JWT verification secret
-   * @param {number} threshold     - Minimum valid signatures required
-   * @param {Array}  knownValidators - [{id, publicKey, hmacSecret}] for sig verification
-   * @returns {Object} {valid, signature_count, validated_by, claims}
-   */
-  static verifyToken(token, jwtSecret, threshold, knownValidators = []) {
-    try {
-      const decoded = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] });
-
-      if (!decoded.threshold_signatures?.length) {
-        return { valid: false, error: 'No threshold signatures in token' };
-      }
-
-      if (!decoded.threshold_met) {
-        return { valid: false, error: 'threshold_met flag not set' };
-      }
-
-      // Check expiry
-      if (decoded.exp < Math.floor(Date.now() / 1000)) {
-        return { valid: false, error: 'Token expired' };
-      }
-
-      // Count valid signatures
-      let validCount = 0;
-      const validatedBy = [];
-      const msgObj = {
-        jti: decoded.jti, exchange_id: decoded.exchange_id,
-        result: decoded.result, exp: decoded.exp,
-      };
-      const msgBuf = Buffer.from(JSON.stringify(msgObj));
-
-      for (const sig of decoded.threshold_signatures) {
-        // Synthetic sigs (PoC): verify with HMAC
-        if (sig.synthetic) {
-          const suffix = sig.validator_id.startsWith('synthetic-validator-')
-            ? `validator-${sig.validator_id.split('-').pop()}`
-            : `node-${sig.validator_id}`;
-          const expected = crypto
-            .createHmac('sha256', `${jwtSecret}-${suffix}`)
-            .update(msgBuf)
-            .digest();
-          const submitted = Buffer.from(sig.signature, 'base64');
-          if (
-            submitted.length === expected.length &&
-            crypto.timingSafeEqual(submitted, expected)
-          ) {
-            validCount++;
-            validatedBy.push(sig.validator_id + ' (synthetic-PoC)');
-          }
-          continue;
-        }
-
-        // Real Ed25519 sig: find matching validator public key
-        const v = knownValidators.find(kv => kv.id === sig.validator_id);
-        if (!v) continue;
-
-        try {
-          const ok = crypto.verify(
-            null,
-            msgBuf,
-            crypto.createPublicKey(v.publicKey),
-            Buffer.from(sig.signature, 'base64')
-          );
-          if (ok) { validCount++; validatedBy.push(sig.validator_id); }
-        } catch (_) { /* invalid sig */ }
-      }
-
-      return {
-        valid:              validCount >= threshold,
-        signature_count:    validCount,
-        threshold_required: threshold,
-        validated_by:       validatedBy,
-        claims: {
-          exchange_id:   decoded.exchange_id,
-          result:        decoded.result,
-          subject_did:   decoded.subject_did,
-          exp:           decoded.exp,
-          zkp_verified:  decoded.zkp_verified,
-        },
-      };
-
-    } catch (err) {
-      return { valid: false, error: err.message };
+      return { valid, key_id: header.kid, claims: valid ? claims : undefined };
+    } catch (error) {
+      return { valid: false, error: error.message };
     }
   }
 }

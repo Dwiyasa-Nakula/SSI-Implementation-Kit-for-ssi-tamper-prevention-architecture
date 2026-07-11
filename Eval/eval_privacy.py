@@ -308,11 +308,17 @@ def pri_04():
     proof_hash_differs  = p1.get("proof_hash")  != p2.get("proof_hash")
     nonce_differs       = p1.get("nonce")       != p2.get("nonce")
 
-    # These will be the same (deterministic math — not a privacy issue
-    # because they're the raw Bezout coefficients, not the credential)
-    witness_same = p1.get("witness_a") == p2.get("witness_a")
+    # Any stable credential-derived proof field is a correlation handle. The
+    # legacy proof exposes hash-to-prime and deterministic Bezout witnesses.
+    stable_fields = [
+        name for name in ("prime_x", "witness_a", "witness_d")
+        if p1.get(name) is not None and p1.get(name) == p2.get(name)
+    ]
 
-    passed = commitment_differs and proof_hash_differs and nonce_differs
+    passed = (
+        commitment_differs and proof_hash_differs and nonce_differs
+        and not stable_fields
+    )
 
     record(PrivacyResult(
         id="PRI-04", property="Unlinkability across presentations",
@@ -320,21 +326,20 @@ def pri_04():
         method="Generate 2 proofs for same cred; verify commitment and proof_hash differ",
         result="PASS" if passed else "FAIL",
         privacy_level=(
-            "STRONG" if passed and not witness_same else
-            "PARTIAL" if passed else "WEAK"
+            "STRONG" if passed else "WEAK"
         ),
         evidence=(
             f"commitment differs: {commitment_differs}. "
             f"proof_hash differs: {proof_hash_differs}. "
             f"nonce differs: {nonce_differs}. "
-            f"witness_a same (expected, Bezout is deterministic): {witness_same}."
+            f"stable correlation fields: {stable_fields}."
         ),
         latency_ms=lat,
         notes=(
-            "Commitments use fresh randomness per proof — unlinkable. "
-            "witness_a/witness_d are deterministic from (cred_hash, accumulator_state). "
-            "Production note: BLS accumulators or rerandomisable commitments "
-            "would make witness_a/d also unlinkable."
+            "A randomized outer commitment does not hide stable values carried "
+            "beside it. This legacy test is expected to fail and must not be "
+            "reported as AnonCreds evidence. Run the end-to-end experiment in "
+            "docs/cryptographic-upgrade.md against native presentations."
         ),
     ))
 

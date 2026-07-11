@@ -1,6 +1,6 @@
 /**
  * Verification Gateway
- * * PRODUCTION GRADE IMPLEMENTATION
+ *
  * 
  * - Redis distributed rate limiting
  * - JWT + API-key auth with RBAC
@@ -8,9 +8,8 @@
  * - Trillian/Rekor audit log
  * - Graceful SIGTERM shutdown
  * - Input validation (express-validator)
- * - ThresholdSigner: every successful verification produces a k-of-n threshold-signed Verification Token returned to the RP.
- * - Accumulator ZKP check: after ACA-Py proof verification, the Gateway calls the Accumulator Service to validate the ZKP non-membership proof (credential not revoked).
- * - Fraud detection forwarding: presentation data is checked for double-presentation via the Accumulator Service.
+ * - Native AnonCreds presentation and non-revocation verification by ACA-Py.
+ * - Fail-closed FROST token signing through an independently operated signer group.
  */
 
 const express = require('express');
@@ -22,6 +21,7 @@ const rateLimit = require('express-rate-limit');
 const RedisStore = require('rate-limit-redis').default;
 const { body, validationResult } = require('express-validator');
 const helmet = require('helmet');
+const fs = require('fs');
  
 const { ThresholdSigner } = require('./threshold_signer');
  
@@ -36,14 +36,20 @@ app.use(express.json({ limit: '1mb' }));
  
 const AGENT_ADMIN_URL   = process.env.AGENT_ADMIN_URL   || 'http://127.0.0.1:8021';
 const TRILLIAN_URL      = process.env.TRILLIAN_LOG_URL  || 'http://rekor-server:3000';
-const ACCUMULATOR_URL   = process.env.ACCUMULATOR_URL   || 'http://accumulator-service:8080';
-const GOVERNANCE_URL    = process.env.GOVERNANCE_URL    || 'http://governance-service:3000';
 const REDIS_URL         = process.env.REDIS_URL         || 'redis://localhost:6379';
 const JWT_SECRET        = process.env.JWT_SECRET;
 const API_KEYS          = process.env.API_KEYS ? process.env.API_KEYS.split(',') : [];
 const WEBHOOK_SECRET    = process.env.WEBHOOK_SECRET;
-const THRESHOLD         = parseInt(process.env.VG_THRESHOLD || '3', 10);
 const NODE_ID           = process.env.NODE_ID           || 'vg-node-1';
+const FROST_SIGNER_URL  = process.env.FROST_SIGNER_URL;
+const FROST_KEY_ID      = process.env.FROST_KEY_ID;
+const FROST_PUBLIC_KEY  = process.env.FROST_GROUP_PUBLIC_KEY ||
+  (process.env.FROST_GROUP_PUBLIC_KEY_B64
+    ? Buffer.from(process.env.FROST_GROUP_PUBLIC_KEY_B64, 'base64').toString('utf8')
+    : null) ||
+  (process.env.FROST_GROUP_PUBLIC_KEY_PATH
+    ? fs.readFileSync(process.env.FROST_GROUP_PUBLIC_KEY_PATH, 'utf8')
+    : null);
  
 if (!JWT_SECRET) {
   console.error('[CRITICAL] JWT_SECRET is missing. Exiting.');
@@ -55,13 +61,9 @@ if (!JWT_SECRET) {
 // ---------------------------------------------------------------------------
  
 const signer = new ThresholdSigner({
-  nodeId:        NODE_ID,
-  privateKey:    JWT_SECRET,   // PoC: uses JWT secret as signing key
-  publicKey:     JWT_SECRET,   // Same for PoC HMAC; replace with RSA in prod
-  validators:    [],           // Populated from Governance Service at runtime
-  threshold:     THRESHOLD,
-  governanceUrl: GOVERNANCE_URL,
-  jwtSecret:     JWT_SECRET,
+  signerUrl: FROST_SIGNER_URL,
+  groupPublicKey: FROST_PUBLIC_KEY,
+  keyId: FROST_KEY_ID,
 });
 
 // Ephemeral PoC audit signer. Rekor hashedrekord entries require a valid
@@ -121,52 +123,17 @@ const requireVerifierRole = (req, res, next) => {
 };
  
 // ---------------------------------------------------------------------------
-// Accumulator helpers
-// ---------------------------------------------------------------------------
- 
-/**
- * Call the Accumulator Service to verify a ZKP non-membership proof.
- * Returns {valid, details}.
- */
-async function verifyAccumulatorZKP(proof, nonce, presentationId) {
-  try {
-    const resp = await axios.post(
-      `${ACCUMULATOR_URL}/zkp/verify-non-membership-proof`,
-      { proof, nonce, presentation_id: presentationId },
-      { timeout: 3000 }
-    );
-    return resp.data;
-  } catch (err) {
-    console.warn(`[Accumulator] ZKP check failed: ${err.message}`);
-    return {
-      valid: false,
-      error: 'Accumulator service unavailable or rejected the proof',
-    };
-  }
-}
- 
-/**
- * Fetch the current accumulator epoch (for embedding in verification token).
- */
-async function getAccumulatorEpoch() {
-  try {
-    const resp = await axios.get(`${ACCUMULATOR_URL}/accumulator/state`, { timeout: 2000 });
-    return resp.data.epoch;
-  } catch (_) {
-    return null;
-  }
-}
- 
-// ---------------------------------------------------------------------------
 // Audit log helper (Trillian / Rekor)
 // ---------------------------------------------------------------------------
  
-async function appendAuditLog(exchangeId, proofData) {
+async function appendAuditLog(_exchangeId, _proofData) {
+  const now = new Date();
+  now.setMinutes(0, 0, 0);
   const auditRecord = Buffer.from(JSON.stringify({
-    timestamp:  new Date().toISOString(),
-    exchangeId,
-    result:     'VALID',
-    hash:       crypto.createHash('sha256').update(JSON.stringify(proofData)).digest('hex'),
+    eventId: crypto.randomUUID(),
+    timeBucket: now.toISOString(),
+    result: 'VALID',
+    policy: 'anoncreds-non-revocation-v1',
   }));
   const artifactHash = crypto
     .createHash('sha256')
@@ -175,7 +142,7 @@ async function appendAuditLog(exchangeId, proofData) {
   const signature = crypto
     .sign('sha256', auditRecord, auditKeyPair.privateKey)
     .toString('base64');
- 
+
   try {
     const response = await axios.post(`${TRILLIAN_URL}/api/v1/log/entries`, {
       kind:       'hashedrekord',
@@ -208,40 +175,61 @@ async function appendAuditLog(exchangeId, proofData) {
 // Core verification handler (called from webhook)
 // ---------------------------------------------------------------------------
  
-async function handleSuccessfulVerification(exchangeId, proofData) {
+async function handleSuccessfulVerification(exchangeId, proofData, audience) {
+  // Webhooks may omit the full proof transcript. Read the authoritative
+  // exchange record before enforcing the non-revocation invariant.
+  const recordResponse = await axios.get(
+    `${AGENT_ADMIN_URL}/present-proof-2.0/records/${exchangeId}`,
+    { timeout: 5000 }
+  );
+  const proofRecord = recordResponse.data || proofData;
+
   // 1. Append tamper-evident audit log
-  await appendAuditLog(exchangeId, proofData);
- 
-  // 2. Fetch accumulator epoch for the token
-  const accEpoch = await getAccumulatorEpoch();
- 
-  // 3. Build verification data for threshold token
+  await appendAuditLog(exchangeId, proofRecord);
+
+  // ACA-Py has already verified the randomized AnonCreds presentation,
+  // including the requested non-revocation proof. Never copy holder or
+  // credential identifiers, revocation indices, or proof transcripts into
+  // the result token.
+  const presentation =
+    proofRecord?.by_format?.pres?.indy || proofRecord?.presentation || {};
+  const identifiers = presentation.identifiers || [];
+  const revocationTimestamps = identifiers
+    .filter(identifier => identifier.rev_reg_id && identifier.timestamp)
+    .map(identifier => identifier.timestamp);
+  if (identifiers.length === 0 || revocationTimestamps.length !== identifiers.length) {
+    throw new Error('Verified presentation lacks a non-revocation proof for every credential');
+  }
   const verificationData = {
     exchangeId,
-    result:           'VALID',
-    subjectDid:       proofData?.presentation?.holder || null,
-    issuerDid:        null,   // extracted from proof in production
-    schemaId:         null,
-    attrs:            Object.keys(proofData?.presentation?.requested_proof?.revealed_attrs || {}),
-    accumulatorEpoch: accEpoch,
-    zkpVerified:      false,  // updated below if ZKP proof was in the session
+    audience,
+    result: 'VALID',
+    anoncredsVerified: true,
+    nonRevocationVerified: true,
+    revocationTimestamp:
+      revocationTimestamps.length > 0 ? Math.min(...revocationTimestamps) : null,
   };
  
-  // 4. Issue threshold-signed verification token
+  // Issue one FROST group signature. Signer failure is not downgraded.
   let tokenData = null;
   try {
     tokenData = await signer.issueToken(verificationData);
-    console.log(`[ThresholdSigner] Token issued for exchange ${exchangeId}, sigs=${tokenData.signatures.length}`);
+    console.log(`[FROST] Token issued for exchange ${exchangeId}, key=${tokenData.signature.key_id}`);
   } catch (err) {
-    console.error(`[ThresholdSigner] Failed to issue token: ${err.message}`);
+    console.error(`[FROST] Failed to issue token: ${err.message}`);
+    throw err;
   }
  
   // 5. Store token in Redis for RP to retrieve
   if (tokenData && redisClient.isReady) {
     await redisClient.set(
       `vtoken:${exchangeId}`,
-      JSON.stringify({ token: tokenData.token, claim: tokenData.claim }),
-      { EX: 3600 }
+      JSON.stringify({
+        token: tokenData.token,
+        claim: tokenData.claim,
+        signature: tokenData.signature,
+      }),
+      { EX: 300 }
     );
   }
  
@@ -285,6 +273,13 @@ async function startServer() {
         .notEmpty()
         .withMessage('connection_id is required'),
       body('proof_request_data').exists().isObject().withMessage('proof_request_data is required and must be an object'),
+      body('proof_request_data.non_revoked.from')
+        .isInt({ min: 1 })
+        .withMessage('a native AnonCreds non_revoked.from timestamp is required'),
+      body('proof_request_data.non_revoked.to')
+        .isInt({ min: 1 })
+        .custom((value, { req }) => value === req.body.proof_request_data.non_revoked.from)
+        .withMessage('non_revoked.from and non_revoked.to must be identical'),
     ],
     async (req, res, next) => {
       const errors = validationResult(req);
@@ -316,31 +311,14 @@ async function startServer() {
             status:    'REQUEST_SENT',
             requestor: req.user.id,
             connection_id: connectionId,
-            zkp_proof: req.body.zkp_proof || null,   // Optional ZKP from holder
           }),
           { EX: 3600 }
         );
  
-        // If holder sent a ZKP non-membership proof, verify it now
-        let zkpResult = null;
-        if (req.body.zkp_proof) {
-          const nonce = req.body.nonce || presentation_exchange_id;
-          zkpResult = await verifyAccumulatorZKP(
-            req.body.zkp_proof, nonce, presentation_exchange_id
-          );
-          if (!zkpResult.valid) {
-            return res.status(409).json({
-              error:      'ZKP revocation check failed — credential may be revoked',
-              zkp_result: zkpResult,
-            });
-          }
-        }
- 
         return res.json({
           presentation_exchange_id,
           request_url:    presentation_request,
-          zkp_verified:   zkpResult?.valid ?? null,
-          zkp_details:    zkpResult,
+          status_protocol: 'AnonCreds CL accumulator non-revocation proof',
         });
  
       } catch (err) { next(err); }
@@ -360,9 +338,11 @@ async function startServer() {
         token:           data.token,
         claim:           data.claim,
         threshold_info: {
-          required:     THRESHOLD,
           node_id:      NODE_ID,
-          description:  `${THRESHOLD}-of-n threshold-signed verification token`,
+          scheme:       data.signature?.scheme,
+          key_id:       data.signature?.key_id,
+          key_epoch:    data.signature?.key_epoch,
+          description:  'one FROST group signature; threshold enforcement is internal to the signer group',
         },
       });
     } catch (err) { next(err); }
@@ -373,7 +353,7 @@ async function startServer() {
     const { token } = req.body;
     if (!token) return res.status(400).json({ error: 'token field required' });
  
-    const result = ThresholdSigner.verifyToken(token, JWT_SECRET, THRESHOLD, []);
+    const result = ThresholdSigner.verifyToken(token, FROST_PUBLIC_KEY, FROST_KEY_ID);
     return res.json(result);
   });
  
@@ -412,13 +392,14 @@ async function startServer() {
         }
 
         try {
+          const session = sessionRaw ? JSON.parse(sessionRaw) : null;
           await handleSuccessfulVerification(
             presentation_exchange_id,
-            req.body
+            req.body,
+            session?.requestor
           );
 
-          if (sessionRaw) {
-            const session = JSON.parse(sessionRaw);
+          if (session) {
             session.status = 'VERIFIED_AND_LOGGED';
             await redisClient.set(
               `session:${presentation_exchange_id}`,
@@ -455,7 +436,7 @@ async function startServer() {
  
   // ── Listen ────────────────────────────────────────────────────────────────
   const server = app.listen(PORT, () => {
-    console.log(`Verification Gateway (node: ${NODE_ID}, threshold: ${THRESHOLD}-of-n) on port ${PORT}`);
+    console.log(`Verification Gateway (node: ${NODE_ID}, FROST key: ${FROST_KEY_ID}) on port ${PORT}`);
   });
  
   process.on('SIGTERM', async () => {

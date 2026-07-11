@@ -400,6 +400,18 @@ async def send_proof(req: SendProofRequest):
             f"{HOLDER_URL}/present-proof-2.0/records/{req.pres_ex_id}/credentials",
             timeout=5.0
         )
+        exchange = await http.get(
+            f"{HOLDER_URL}/present-proof-2.0/records/{req.pres_ex_id}",
+            timeout=5.0,
+        )
+        exchange.raise_for_status()
+        exchange_data = exchange.json()
+        indy_request = (
+            exchange_data.get("by_format", {})
+            .get("pres_request", {})
+            .get("indy", {})
+        )
+        predicate_refs = set(indy_request.get("requested_predicates", {}))
         indy_body = {
             "self_attested_attributes": req.self_attested,
             "requested_attributes": {},
@@ -410,10 +422,17 @@ async def send_proof(req: SendProofRequest):
             ref = cred_ref.get("presentation_referents", [])
             cred_info = cred_ref.get("cred_info", {})
             for r_ref in ref:
-                indy_body["requested_attributes"][r_ref] = {
+                selected = {
                     "cred_id": cred_info["referent"],
-                    "revealed": True
                 }
+                interval = cred_ref.get("interval") or {}
+                if cred_info.get("rev_reg_id") and interval.get("to"):
+                    selected["timestamp"] = interval["to"]
+                if r_ref in predicate_refs:
+                    indy_body["requested_predicates"][r_ref] = selected
+                else:
+                    selected["revealed"] = True
+                    indy_body["requested_attributes"][r_ref] = selected
 
         # v2 API requires format wrapping
         body = {"indy": indy_body}
@@ -866,12 +885,19 @@ async def request_proof(req: ProofRequestBody):
     # Indy requires nonces to be decimal integer strings (not hex)
     indy_nonce = str(int(req.nonce, 16))
 
+    revocation_timestamp = int(time.time())
     proof_req_data = {
         "name":    req.name,
         "version": req.version,
         "nonce":   indy_nonce,
         "requested_attributes":  req.requested_attributes,
         "requested_predicates":  req.requested_predicates or {},
+        # Aries RFC 0441 best practice: a single point in time, rather than a
+        # broad interval with ambiguous freshness semantics.
+        "non_revoked": {
+            "from": revocation_timestamp,
+            "to": revocation_timestamp,
+        },
     }
 
     try:

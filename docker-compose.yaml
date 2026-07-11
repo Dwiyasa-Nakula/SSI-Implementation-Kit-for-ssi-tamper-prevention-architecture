@@ -337,8 +337,10 @@ services:
       JWT_SECRET:       ${JWT_SECRET}
       WEBHOOK_SECRET:   ${WEBHOOK_SECRET}
       API_KEYS:         ${API_KEYS}
-      VG_THRESHOLD:     "3"
       NODE_ID:          "vg-node-compose-1"
+      FROST_SIGNER_URL: ${FROST_SIGNER_URL}
+      FROST_KEY_ID:     ${FROST_KEY_ID}
+      FROST_GROUP_PUBLIC_KEY_B64: ${FROST_GROUP_PUBLIC_KEY_B64}
     depends_on:
       redis:       { condition: service_healthy }
       accumulator: { condition: service_healthy }
