@@ -2,7 +2,11 @@
 
 **Arsitektur Terdesentralisasi untuk Self-Sovereign Identity (SSI) dengan Mekanisme Pencegahan Manipulasi**
 
-Sebuah *proof-of-concept* (PoC) implementasi protokol pencabutan (revocation) identitas digital terdesentralisasi (Self-Sovereign Identity / SSI) yang menggunakan **Threshold Governance** dan Immutable Audit Logs (via **Sigstore Trillian/Rekor**). Proyek ini dirancang untuk mencegah pencabutan sepihak (tamper-prevention) oleh entitas tunggal. Sistem ini dibangun di atas orkestrasi **Kubernetes** dan mengintegrasikan standar keamanan industri seperti **RBAC**, **Distributed Rate Limiting**, **Threshold Signatures**, dan **Immutable Audit Logs**.
+Sebuah *proof-of-concept* (PoC) implementasi protokol pencabutan (revocation) identitas digital terdesentralisasi (Self-Sovereign Identity / SSI) yang menggunakan **Threshold Governance** dan Immutable Audit Logs (via **Sigstore Trillian/Rekor**). Jalur keamanan hasil peningkatan menggunakan bukti non-revokasi **AnonCreds** native dan adapter *fail-closed* menuju layanan **FROST threshold signing** eksternal. Baca [`docs/cryptographic-upgrade.md`](docs/cryptographic-upgrade.md) sebelum melakukan deployment atau menggunakan hasil evaluasi.
+
+> **Pemberitahuan migrasi:** endpoint RSA accumulator/ZKP Python dipertahankan hanya untuk eksperimen historis; endpoint tersebut bukan sumber status otoritatif dan bukan bukti zero knowledge atau unlinkability. Bundle HMAC/Ed25519 lama telah dihapus. Penerbitan token kini memerlukan grup signer FROST terpisah dan group public key yang di-pin. Semua evaluasi lama harus dijalankan ulang.
+
+Dokumen publikasi: [`ringkasan upgrade Q1`](docs/Q1_UPGRADE_SUMMARY.md), [`roadmap langkah demi langkah`](docs/Q1_EXECUTION_ROADMAP.md), dan [`panduan evaluasi`](evaluation_guide.md).
 
 ## ✨ Fitur Utama
 
@@ -54,8 +58,8 @@ ssi-production-kit/
 
 1. **VDR (Verifiable Data Registry)**: Menggunakan **Hyperledger Indy** (4-nodes) yang berjalan kluster lokal (VON-Network).
 2. **Identity Agents**: Menggunakan **Aries Cloud Agent Python (ACA-Py)** untuk peran **Issuer**, **Holder**, dan **Verifier**.
-3. **Accumulator Service**: Layanan pengelolaan status pencabutan menggunakan struktur kriptografi RSA Accumulator dengan bukti non-membership (ZKP) dan monitor *Fraud Detection*.
-4. **Governance Service (Tamper Prevention)**: Layanan Node.js kustom yang mengimplementasikan **Threshold Signatures (k-of-n)** bagi multi-admin. Mencegah manipulasi pencabutan kredensial oleh admin tunggal.
+3. **ACA-Py / AnonCreds Status**: Bukti non-revokasi CL accumulator yang otoritatif dibuat oleh holder dan diverifikasi sebagai bagian presentasi AnonCreds teracak. Accumulator kustom lama hanya dapat dipakai sebagai *migration shadow* opsional.
+4. **Governance Service (Tamper Prevention)**: Layanan Node.js kustom yang mengimplementasikan otorisasi bertanda tangan **k-of-n** bagi multi-admin. Kebijakan ini berbeda dari threshold cryptography; token verifikasi ditandatangani oleh grup FROST eksternal.
 5. **Verification Gateway**: Middleware Node.js yang menangani verifikasi kredensial, proteksi **Distributed Rate Limiting** (via **Redis**), dan pencatatan audit trail.
 6. **Transparency Log**: Menggunakan **Sigstore Trillian** & **Rekor** untuk menyediakan log audit verifikasi yang **Immutable** (tidak dapat diubah) berbasis Merkle Tree.
 7. **Databases**:
